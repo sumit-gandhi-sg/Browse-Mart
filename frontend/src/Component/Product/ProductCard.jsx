@@ -47,7 +47,7 @@ const ProductCard = ({ product }) => {
     <div
       onClick={handleCardClick}
       className={`
-        group relative flex flex-col rounded-2xl overflow-hidden cursor-pointer
+        group relative flex h-full flex-col rounded-2xl overflow-hidden cursor-pointer
         border transition-all duration-300 ease-out
         hover:-translate-y-1 hover:shadow-xl
         ${isDark
@@ -57,10 +57,15 @@ const ProductCard = ({ product }) => {
       `}
     >
       {/* ── Image Section ───────────────────────────────────────── */}
-      <div className="relative overflow-hidden aspect-square bg-gray-100">
+      <div
+        className={`relative overflow-hidden aspect-square ${
+          isDark ? "bg-gray-700/60" : "bg-gray-100"
+        }`}
+      >
         <img
           src={thumbnail}
           alt={name}
+          loading="lazy"
           className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-110"
         />
 
@@ -161,21 +166,28 @@ const ProductCard = ({ product }) => {
         </div>
 
         {/* Pricing */}
-        <div className="flex items-baseline gap-1.5 flex-wrap">
-          <span
-            className={`text-base font-bold font-roboto ${
-              isDark ? "text-white" : "text-gray-900"
-            }`}
-          >
-            {formatNumber(selling)}
-          </span>
-          {mrpPrice && mrpPrice > selling && (
+        <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
             <span
-              className={`text-xs font-roboto line-through ${
-                isDark ? "text-gray-500" : "text-gray-400"
+              className={`text-base font-bold font-roboto ${
+                isDark ? "text-white" : "text-gray-900"
               }`}
             >
-              {formatNumber(mrpPrice)}
+              {formatNumber(selling)}
+            </span>
+            {mrpPrice && mrpPrice > selling && (
+              <span
+                className={`text-xs font-roboto line-through ${
+                  isDark ? "text-gray-500" : "text-gray-400"
+                }`}
+              >
+                {formatNumber(mrpPrice)}
+              </span>
+            )}
+          </div>
+          {stock > 0 && stock <= 5 && (
+            <span className="text-[11px] font-semibold font-roboto text-amber-500">
+              Only {stock} left
             </span>
           )}
         </div>
@@ -198,7 +210,11 @@ const ProductCard = ({ product }) => {
           ) : (
             <Button
               btntext="Out of Stock"
-              className="w-full py-2 rounded-xl font-roboto font-semibold text-xs text-red-500 bg-red-50 border border-red-200 flex items-center justify-center cursor-not-allowed"
+              className={`w-full py-2 rounded-xl font-roboto font-semibold text-xs border flex items-center justify-center cursor-not-allowed ${
+                isDark
+                  ? "text-red-300 bg-red-950/50 border-red-900/60"
+                  : "text-red-500 bg-red-50 border-red-200"
+              }`}
               disabled={true}
               onClick={(e) => {
                 e.preventDefault();
