@@ -6,7 +6,12 @@ import CartCard from "./CartCard";
 import EmptyCart from "./EmptyCart";
 import { ServerError, Button } from "../../LIBS";
 import { CartSkeleton } from "../Common/ConsumerSkeletons";
-import { formatNumber } from "../../utility/constant";
+import {
+  calculateShippingCharges,
+  formatNumber,
+  getProductMrpPrice,
+  getProductSellingPrice,
+} from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
@@ -67,23 +72,22 @@ const Cart = () => {
   }, []);
 
   const subtotal = cartItem?.reduce((total, product) => {
-    return total + (product?.mrpPrice || product?.price || 0) * (product?.quantity || 0);
+    return total + getProductMrpPrice(product) * (product?.quantity || 0);
   }, 0);
 
   const totalDiscount = cartItem?.reduce((total, product) => {
     return (
       total +
-      ((product?.mrpPrice || product?.price || 0) - (product?.sellingPrice || product?.price || 0)) *
+      (getProductMrpPrice(product) - getProductSellingPrice(product)) *
         (product?.quantity || 0)
     );
   }, 0);
 
   const finalTotal = cartItem?.reduce((total, product) => {
-    return total + (product?.sellingPrice || product?.price || 0) * (product?.quantity || 0);
+    return total + getProductSellingPrice(product) * (product?.quantity || 0);
   }, 0);
 
-  const shippingCharges =
-    finalTotal > 0 && finalTotal < 1000 ? Math.round(finalTotal * 0.1) : 0;
+  const shippingCharges = calculateShippingCharges(cartItem);
   const grandTotal = finalTotal + shippingCharges;
   const hasStockIssue = cartItem?.some(
     (item) =>
@@ -263,8 +267,8 @@ const Cart = () => {
                   </div>
                   <p className={`mt-2 text-xs ${isDark ? "text-gray-400" : "text-gray-500"}`}>
                     {shippingCharges > 0
-                      ? "Free shipping on orders ₹1,000 and above."
-                      : "Taxes included. Free shipping unlocked on this order."}
+                      ? "Delivery charges apply to seller orders below ₹1,000."
+                      : "Free delivery is unlocked for every seller order."}
                   </p>
                 </div>
               </div>

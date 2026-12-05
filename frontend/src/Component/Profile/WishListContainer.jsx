@@ -5,7 +5,13 @@ import { Link } from "react-router-dom";
 import AddToCartButton from "../../utility/AddToCartButton";
 import { ServerError, Button } from "../../LIBS";
 import { WishlistSkeleton } from "../Common/ConsumerSkeletons";
-import { customToast, formatNumber, swalWithCustomConfiguration } from "../../utility/constant";
+import {
+  customToast,
+  formatNumber,
+  getProductMrpPrice,
+  getProductSellingPrice,
+  swalWithCustomConfiguration,
+} from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 import { useUser } from "../../Context/userContext";
 import { useAuth } from "../../Context/authContext";
@@ -19,8 +25,8 @@ const WishListItem = ({ product, authToken, onRemove }) => {
   const [isRemoving, setIsRemoving] = useState(false);
   const isDark = theme === "dark";
   const productId = product?.id || product?._id;
-  const sellingPrice = product?.sellingPrice || product?.price || 0;
-  const mrpPrice = product?.mrpPrice || sellingPrice;
+  const sellingPrice = getProductSellingPrice(product);
+  const mrpPrice = getProductMrpPrice(product);
   const discountPct =
     mrpPrice > sellingPrice
       ? Math.round(((mrpPrice - sellingPrice) / mrpPrice) * 100)

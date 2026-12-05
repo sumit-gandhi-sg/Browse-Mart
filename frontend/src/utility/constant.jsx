@@ -541,6 +541,34 @@ export const formatNumber = (amount, icon = "₹") => {
   return `${icon}${decPart ? `${formattedInt}.${decPart}` : formattedInt}`;
 };
 
+export const getProductSellingPrice = (product) =>
+  Number(product?.sellingPrice ?? product?.price ?? product?.mrpPrice ?? 0);
+
+export const getProductMrpPrice = (product) =>
+  Number(product?.mrpPrice ?? product?.price ?? product?.sellingPrice ?? 0);
+
+export const calculateShippingCharges = (items = []) => {
+  const sellerSubtotals = new Map();
+
+  for (const item of items) {
+    const sellerId = item?.sellerId?._id ?? item?.sellerId ?? "no-seller";
+    const quantity = Number(item?.quantity ?? 0);
+    if (!Number.isFinite(quantity) || quantity <= 0) continue;
+
+    const key = String(sellerId);
+    sellerSubtotals.set(
+      key,
+      (sellerSubtotals.get(key) || 0) + getProductSellingPrice(item) * quantity
+    );
+  }
+
+  return Array.from(sellerSubtotals.values()).reduce(
+    (total, subtotal) =>
+      total + (subtotal > 0 && subtotal < 1000 ? Math.round(subtotal * 0.1) : 0),
+    0
+  );
+};
+
 // Generating Dynamic future Years
 export const generateFutureYearsForExpiryDate = () => {
   const currentYear = new Date().getFullYear();
@@ -735,16 +763,16 @@ export const customToast = (theme) => {
 
 export const paymentMethods = [
   {
-    id: "debitcard",
+    id: "debitcreditcard",
     value: "debitcard",
-    label: "Debit / Credit Card",
-    classes: "debitcreditcard min-w-[60px] mobile:col-span-1",
+    label: "Card",
+    disabled: true,
   },
   {
     id: "upi",
     value: "upi",
     label: "UPI",
-    classes: "upi min-w-[70px] mobile:col-span-1",
+    disabled: true,
   },
   {
     id: "cod",

@@ -4,15 +4,6 @@ import { generateOrderId } from "../../utility/constraint.js";
 import sendOrderConfirmationEmail from "../../services/sendOrderConfirmationEmail.js";
 import { isValidObjectId } from "../../utility/validation.js";
 
-const VALID_PAYMENT_METHODS = [
-  "cod",
-  "creditcard",
-  "debitcard",
-  "netBanking",
-  "upi",
-  "payPal",
-];
-
 const sanitizeString = (value) =>
   typeof value === "string" ? value.trim() : "";
 
@@ -143,37 +134,20 @@ const submitOrder = async (req, res) => {
     if (
       !paymentData ||
       typeof paymentData !== "object" ||
-      !VALID_PAYMENT_METHODS.includes(paymentData.methodName)
+      typeof paymentData.methodName !== "string"
     ) {
       return res.status(400).json({
         success: false,
-        message: "Valid payment method is required.",
+        message: "Payment method is required.",
       });
     }
 
-    const { methodName, methodDetail } = paymentData;
-
-    if (methodName === "creditcard" || methodName === "debitcard") {
-      if (
-        !sanitizeString(methodDetail?.cardNumber) ||
-        !sanitizeString(methodDetail?.cardHolderName) ||
-        !sanitizeString(methodDetail?.expiryMonth) ||
-        !sanitizeString(methodDetail?.expiryYear) ||
-        !sanitizeString(methodDetail?.cvv)
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Complete card details are required.",
-        });
-      }
-    } else if (methodName === "upi") {
-      const upiId = sanitizeString(methodDetail?.upiId);
-      if (!upiId || !upiId.includes("@")) {
-        return res.status(400).json({
-          success: false,
-          message: "Valid UPI ID is required.",
-        });
-      }
+    const { methodName } = paymentData;
+    if (methodName !== "cod") {
+      return res.status(400).json({
+        success: false,
+        message: "Cash on Delivery is the only available payment method.",
+      });
     }
 
     let sourceItems = cartProduct;
@@ -341,16 +315,6 @@ const submitOrder = async (req, res) => {
     }, {});
 
     const orderDate = new Date();
-    const sanitizedPaymentDetail =
-      methodDetail && typeof methodDetail === "object"
-        ? {
-            ...(methodDetail.upiId ? { upiId: String(methodDetail.upiId) } : {}),
-            ...(methodDetail.cardNumber
-              ? { last4: String(methodDetail.cardNumber).slice(-4) }
-              : {}),
-          }
-        : {};
-
     const ordersToInsert = Object.keys(groupedBySeller).map((sellerKey) => {
       const sellerItems = groupedBySeller[sellerKey];
       const totalMrpPrice = sellerItems.reduce(
@@ -373,7 +337,7 @@ const submitOrder = async (req, res) => {
         shippingAddress: normalizedAddress,
         paymentMethod: methodName,
         paymentStatus: "pending",
-        paymentMethodDetail: sanitizedPaymentDetail,
+        paymentMethodDetail: {},
         orderDate,
         ...(sellerKey !== "no-seller" ? { sellerId: sellerKey } : {}),
         totalMrpPrice,

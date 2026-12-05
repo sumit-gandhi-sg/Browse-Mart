@@ -4,7 +4,12 @@ import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
 import { Button } from "../../LIBS";
 import { TablePanelSkeleton } from "../Common/ConsumerSkeletons";
-import { customToast, formatNumber, orderStatus } from "../../utility/constant";
+import {
+  customToast,
+  formatNumber,
+  getProductSellingPrice,
+  orderStatus,
+} from "../../utility/constant";
 import { FaBoxOpen, FaUser, FaTruck, FaMapMarkerAlt, FaCreditCard } from "react-icons/fa";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -255,11 +260,11 @@ const Orders = () => {
                       <div className="grid grid-cols-2 tablet:contents gap-2 text-sm tablet:text-base border-t border-gray-100 dark:border-gray-800 pt-4 tablet:border-0 tablet:pt-0 mt-2 tablet:mt-0">
                         <div className="flex flex-col tablet:block items-center tablet:text-center">
                            <span className="tablet:hidden text-[10px] tracking-widest uppercase font-black text-gray-400 mb-1">Price x Qty</span>
-                           <span className={`font-bold ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>{formatNumber(item?.sellingPrice || item?.price || item?.mrpPrice)} <span className="text-gray-400 text-xs mx-1 font-normal">x</span> {item?.quantity}</span>
+                           <span className={`font-bold ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>{formatNumber(getProductSellingPrice(item))} <span className="text-gray-400 text-xs mx-1 font-normal">x</span> {item?.quantity}</span>
                         </div>
                         <div className="flex flex-col tablet:flex items-end tablet:justify-end">
                            <span className="tablet:hidden text-[10px] tracking-widest uppercase font-black text-gray-400 mb-1">Subtotal</span>
-                           <span className={`font-black tracking-tight text-lg ${theme === 'dark' ? 'text-white' : 'text-gray-900'} pr-0 tablet:pr-4`}>{formatNumber((item?.sellingPrice || item?.price || item?.mrpPrice || 0) * (item?.quantity || 0))}</span>
+                           <span className={`font-black tracking-tight text-lg ${theme === 'dark' ? 'text-white' : 'text-gray-900'} pr-0 tablet:pr-4`}>{formatNumber(getProductSellingPrice(item) * (item?.quantity || 0))}</span>
                         </div>
                       </div>
                     </div>

@@ -10,7 +10,7 @@ import { Button, ServerError } from "../../LIBS";
 import { ProductDetailSkeleton } from "../Common/ConsumerSkeletons";
 import { ReviewForm, ReviewCard } from "../Review";
 import ProductImage from "../Product/ProductImage";
-import { formatNumber } from "../../utility/constant";
+import { formatNumber, getProductSellingPrice } from "../../utility/constant";
 import AddToCartButton from "../../utility/AddToCartButton";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
@@ -203,7 +203,7 @@ const ProductPage = () => {
       ? reviews.reduce((sum, r) => sum + (r?.rating || 0), 0) / reviews.length
       : 0;
   const mrp = productData?.mrpPrice;
-  const selling = productData?.sellingPrice || productData?.price;
+  const selling = getProductSellingPrice(productData);
   const discountPct =
     mrp && selling && mrp > selling
       ? Math.round(((mrp - selling) / mrp) * 100)

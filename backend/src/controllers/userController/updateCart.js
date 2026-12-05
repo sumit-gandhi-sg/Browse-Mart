@@ -75,7 +75,7 @@ const updateCart = async (req, res) => {
       description: product.description,
       image: product.image?.[0] ? [product.image[0]] : [],
       category: product.category,
-      sellerId: product.sellerId || product.userID || null,
+      sellerId: product.sellerId || null,
       sellingPrice: product.sellingPrice ?? null,
       mrpPrice: product.mrpPrice ?? null,
       stock: availableStock ?? 0,

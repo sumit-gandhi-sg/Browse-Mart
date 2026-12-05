@@ -4,6 +4,7 @@ import { FiTrash2 } from "react-icons/fi";
 import axios from "axios";
 import Button from "../../LIBS/Button";
 import {
+  getProductSellingPrice,
   formatNumber,
   swalWithCustomConfiguration,
 } from "../../utility/constant";
@@ -17,8 +18,7 @@ const CartCard = ({ product, authToken, setCartItem }) => {
   const { theme } = useTheme();
   const [isUpdating, setIsUpdating] = useState(false);
   const isDark = theme === "dark";
-  const sellingPrice =
-    product?.sellingPrice || product?.price || product?.mrpPrice || 0;
+  const sellingPrice = getProductSellingPrice(product);
   const hasStockInfo = typeof product?.stock === "number";
   const isOutOfStock = hasStockInfo && product.stock <= 0;
   const exceedsStock = hasStockInfo && product.stock > 0 && (product?.quantity || 1) > product.stock;

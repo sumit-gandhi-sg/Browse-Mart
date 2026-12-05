@@ -6,8 +6,9 @@ import {
   swalWithCustomConfiguration,
   addressInputField,
   paymentMethods,
-  generateFutureYearsForExpiryDate,
-  months,
+  calculateShippingCharges,
+  getProductMrpPrice,
+  getProductSellingPrice,
 } from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 import { Button, Input } from "../../LIBS";
@@ -15,7 +16,7 @@ import { CheckoutSkeleton } from "../Common/ConsumerSkeletons";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
 import { useCart } from "../../Context/cartContext";
-import { MdLocationOn, MdPayment, MdShoppingBag, MdCheckCircle, MdCreditCard } from "react-icons/md";
+import { MdLocationOn, MdPayment, MdShoppingBag, MdCheckCircle } from "react-icons/md";
 import { FaLock, FaTruck, FaTag } from "react-icons/fa";
 import { BsLightningChargeFill } from "react-icons/bs";
 import "./style.css";
@@ -101,10 +102,10 @@ const BuyNow = () => {
     }
   }, [userDetail?.phoneNumber]);
 
-  const totalMRP = productArr?.reduce((t, p) => t + (p?.mrpPrice || p?.price) * p?.quantity, 0);
-  const totalSelling = productArr?.reduce((t, p) => t + (p?.sellingPrice || p?.price) * p?.quantity, 0);
+  const totalMRP = productArr?.reduce((t, p) => t + getProductMrpPrice(p) * p?.quantity, 0);
+  const totalSelling = productArr?.reduce((t, p) => t + getProductSellingPrice(p) * p?.quantity, 0);
   const totalDiscount = totalMRP - totalSelling;
-  const shippingCharges = totalSelling > 0 && totalSelling < 1000 ? Math.round(totalSelling * 0.1) : 0;
+  const shippingCharges = calculateShippingCharges(productArr);
   const grandTotal = totalSelling + shippingCharges;
   const hasStockIssue = productArr?.some(
     (item) =>
@@ -160,17 +161,6 @@ const BuyNow = () => {
     });
     if (!paymentData?.methodName) {
       errs.methodName = "Please select a payment method.";
-    } else {
-      const { methodName, methodDetail } = paymentData;
-      if (methodName === "debitcard") {
-        if (!methodDetail?.cardNumber) errs.cardNumber = "Card number is required.";
-        if (!methodDetail?.cardHolderName) errs.cardHolderName = "Cardholder name is required.";
-        if (!methodDetail?.expiryMonth) errs.expiryMonth = "Expiry month is required.";
-        if (!methodDetail?.expiryYear) errs.expiryYear = "Expiry year is required.";
-        if (!methodDetail?.cvv) errs.cvv = "CVV is required.";
-      } else if (methodName === "upi") {
-        if (!methodDetail?.upiId) errs.upiId = "UPI ID is required.";
-      }
     }
     if (Object.keys(errs).length > 0) { setErrors(errs); return false; }
     return true;
@@ -233,26 +223,9 @@ const BuyNow = () => {
 
   const handlePaymentMethodChange = (e) => {
     if (e.target.name === "paymentMethod") {
-      setPaymentData((prev) => ({ ...prev, methodName: e.target.value, methodDetail: {} }));
-      setErrors((prev) => ({
-        ...prev,
-        methodName: "",
-        cardNumber: "",
-        cardHolderName: "",
-        expiryMonth: "",
-        expiryYear: "",
-        cvv: "",
-        upiId: "",
-      }));
+      setPaymentData({ methodName: e.target.value });
+      setErrors((prev) => ({ ...prev, methodName: "" }));
     }
-  };
-
-  const handlePaymentDetailChange = (e) => {
-    const { name, value } = e.target;
-    if (name === "cardNumber" && value.length > 16) return;
-    if (name === "cvv" && value.length > 3) return;
-    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
-    setPaymentData((prev) => ({ ...prev, methodDetail: { ...prev.methodDetail, [name]: value } }));
   };
 
   const handleShippingAddressChange = (e) => {
@@ -430,114 +403,52 @@ const BuyNow = () => {
               <div className="flex flex-col gap-2 small-device:flex-row small-device:gap-3">
                 {paymentMethods.map((method) => {
                   const isSelected = paymentData.methodName === method.value;
+                  const isDisabled = Boolean(method.disabled);
                   return (
                     <label
                       key={method.id}
                       htmlFor={method.id}
                       className={`
-                        flex-1 cursor-pointer flex items-center gap-2.5
+                        flex-1 flex items-center gap-2.5
                         px-4 py-3 rounded-xl border-2 text-sm font-semibold font-roboto
                         transition-all duration-200 whitespace-nowrap
-                        ${isSelected
+                        ${isDisabled
+                          ? isDark
+                            ? "cursor-not-allowed border-gray-700 bg-gray-800/50 text-gray-500"
+                            : "cursor-not-allowed border-gray-200 bg-gray-100/70 text-gray-400"
+                          : "cursor-pointer"
+                        }
+                        ${!isDisabled && isSelected
                           ? "bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-200"
-                          : isDark
+                          : !isDisabled && isDark
                             ? "border-gray-600 text-gray-300 hover:border-indigo-500 hover:bg-indigo-900/20"
-                            : "border-gray-200 text-gray-600 hover:border-indigo-300 hover:bg-indigo-50"
+                            : !isDisabled
+                              ? "border-gray-200 text-gray-600 hover:border-indigo-300 hover:bg-indigo-50"
+                              : ""
                         }
                       `}
                     >
                       <input
                         type="radio" id={method.id} name="paymentMethod" value={method.value}
                         checked={isSelected} onChange={handlePaymentMethodChange}
-                        className="hidden"
+                        disabled={isDisabled}
+                        className="sr-only"
                       />
-                      {method.value === "debitcard" && <MdCreditCard className={`flex-shrink-0 text-lg ${isSelected ? "text-white" : "text-indigo-500"}`} />}
-                      {method.value === "upi" && <span className={`flex-shrink-0 text-xs font-black ${isSelected ? "text-white" : "text-indigo-500"}`}>UPI</span>}
                       {method.value === "cod" && <FaTruck className={`flex-shrink-0 ${isSelected ? "text-white" : "text-indigo-500"}`} />}
                       {method.label}
+                      {isDisabled && (
+                        <span className={`ml-auto rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                          isDark ? "bg-gray-700 text-gray-400" : "bg-gray-200 text-gray-500"
+                        }`}>
+                          Coming soon
+                        </span>
+                      )}
                     </label>
                   );
                 })}
               </div>
 
               {errors.methodName && <p className="text-red-500 text-xs font-roboto">{errors.methodName}</p>}
-
-              {/* Card Details */}
-              {paymentData?.methodName === "debitcard" && (
-                <div className={`rounded-xl p-4 border ${isDark ? "bg-gray-700/50 border-gray-600" : "bg-indigo-50/50 border-indigo-100"}`}>
-                  <p className={`text-xs font-semibold font-roboto mb-3 uppercase tracking-widest ${isDark ? "text-gray-400" : "text-indigo-400"}`}>Card Details</p>
-                  <div className="grid grid-cols-1 gap-3 small-device:grid-cols-2">
-                    {/* Card Number — full width on mobile, spans 2 on small-device+ */}
-                    <div className="col-span-1 small-device:col-span-2">
-                      <FieldGroup label="Card Number" required error={errors.cardNumber}>
-                        <Input
-                          type="text" id="cardNumber" name="cardNumber"
-                          placeholder="1234 5678 9012 3456"
-                          className={inputCls(isDark)}
-                          onChange={handlePaymentDetailChange}
-                          value={paymentData?.methodDetail?.cardNumber || ""}
-                        />
-                      </FieldGroup>
-                    </div>
-                    {/* Cardholder Name — full width on mobile, half on small-device+ */}
-                    <div className="col-span-1 small-device:col-span-2">
-                      <FieldGroup label="Cardholder Name" required error={errors.cardHolderName}>
-                        <Input
-                          type="text" id="cardHolderName" name="cardHolderName"
-                          placeholder="Name on card"
-                          className={inputCls(isDark)}
-                          onChange={handlePaymentDetailChange}
-                          value={paymentData?.methodDetail?.cardHolderName || ""}
-                        />
-                      </FieldGroup>
-                    </div>
-                    <FieldGroup label="Expiry Date" required error={errors.expiryMonth || errors.expiryYear}>
-                      <div className="flex gap-2">
-                        <select
-                          name="expiryMonth"
-                          className={inputCls(isDark)}
-                          onChange={handlePaymentDetailChange}
-                          value={paymentData?.methodDetail?.expiryMonth || ""}
-                        >
-                          <option value="">Month</option>
-                          {months.map((m, i) => <option key={i} value={m.value}>{m.alphabetics}</option>)}
-                        </select>
-                        <select
-                          name="expiryYear"
-                          className={inputCls(isDark)}
-                          onChange={handlePaymentDetailChange}
-                          value={paymentData?.methodDetail?.expiryYear || ""}
-                        >
-                          <option value="">Year</option>
-                          {generateFutureYearsForExpiryDate().map((y, i) => <option key={i} value={y}>{y}</option>)}
-                        </select>
-                      </div>
-                    </FieldGroup>
-                    <FieldGroup label="CVV" required error={errors.cvv}>
-                      <Input
-                        type="password" id="cvv" name="cvv"
-                        placeholder="•••"
-                        className={inputCls(isDark)}
-                        onChange={handlePaymentDetailChange}
-                        value={paymentData?.methodDetail?.cvv || ""}
-                      />
-                    </FieldGroup>
-                  </div>
-                </div>
-              )}
-
-              {/* UPI Details */}
-              {paymentData?.methodName === "upi" && (
-                <FieldGroup label="UPI ID" required error={errors.upiId}>
-                  <Input
-                    type="text" id="upi" name="upiId"
-                    placeholder="yourname@upi"
-                    className={inputCls(isDark, "max-w-sm")}
-                    onChange={handlePaymentDetailChange}
-                    value={paymentData?.methodDetail?.upiId || ""}
-                  />
-                </FieldGroup>
-              )}
 
               {/* COD note */}
               {paymentData?.methodName === "cod" && (
@@ -589,7 +500,7 @@ const BuyNow = () => {
                         {product?.name}
                       </p>
                       <p className={`text-xs font-roboto ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-                        Qty: {product?.quantity} × {formatNumber(product?.sellingPrice || product?.price)}
+                        Qty: {product?.quantity} × {formatNumber(getProductSellingPrice(product))}
                       </p>
                       {typeof product?.stock === "number" && (product.stock <= 0 || (product?.quantity || 1) > product.stock) ? (
                         <p className="text-[11px] font-semibold text-red-500">
@@ -601,7 +512,7 @@ const BuyNow = () => {
                         </p>
                       ) : null}
                       <p className={`text-sm font-bold font-roboto ${isDark ? "text-indigo-300" : "text-indigo-600"}`}>
-                        {formatNumber((product?.sellingPrice || product?.price) * product?.quantity)}
+                        {formatNumber(getProductSellingPrice(product) * product?.quantity)}
                       </p>
                     </div>
                   </div>
