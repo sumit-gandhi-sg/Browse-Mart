@@ -24,7 +24,7 @@ const migrate = async () => {
 
        // If category is a string type
        if (product.category && typeof product.category === 'string') {
-          const matchedCategory = await Category.findOne({ name: product.category.toLowerCase() });
+          const matchedCategory = await Category.findOne({ name: product.category.trim().toLowerCase() });
           if (matchedCategory) {
              updatePayload.category = matchedCategory._id;
              updated = true;
@@ -35,7 +35,7 @@ const migrate = async () => {
 
        // If subcategory is a string type
        if (product.subCategory && typeof product.subCategory === 'string') {
-          const matchedSub = await Category.findOne({ name: product.subCategory.toLowerCase() });
+          const matchedSub = await Category.findOne({ name: product.subCategory.trim().toLowerCase() });
           if (matchedSub) {
              updatePayload.subCategory = matchedSub._id;
              updated = true;
@@ -50,7 +50,7 @@ const migrate = async () => {
              { $set: updatePayload }
           );
           console.log(`✅ Migrated Product ${product._id}`);
-       } else if (typeof product.category === 'object') {
+       } else if (product.category !== null && typeof product.category === 'object') {
           console.log(`Product ${product._id} appears already migrated.`);
        }
     }

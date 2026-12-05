@@ -22,7 +22,9 @@ const seedAdmin = async () => {
       existingAdmin.userType = "admin";
       existingAdmin.status = "active";
       existingAdmin.isVerified = true;
-      existingAdmin.password = "adminuser"; // Resetting to dummy password to ensure matching frontend
+      if (!existingAdmin.password) {
+        existingAdmin.password = process.env.ADMIN_DEFAULT_PASSWORD || "adminuser";
+      }
 
       await existingAdmin.save();
       console.log("✅ Admin account successfully upgraded and secured!");

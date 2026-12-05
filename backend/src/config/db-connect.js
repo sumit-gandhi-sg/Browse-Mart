@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 let cachedConnection = null;
 let cachedPromise = null;
+let listenersAttached = false;
 
 mongoose.set("strictQuery", true);
 
@@ -13,7 +14,18 @@ const getMongoUri = () => {
     throw new Error("DB_URL is not configured");
   }
 
-  return DB_NAME ? `${DB_URL}/${DB_NAME}` : DB_URL;
+  if (!DB_NAME) {
+    return DB_URL;
+  }
+
+  const queryIndex = DB_URL.indexOf("?");
+  if (queryIndex !== -1) {
+    const base = DB_URL.slice(0, queryIndex).replace(/\/+$/, "");
+    const query = DB_URL.slice(queryIndex);
+    return `${base}/${DB_NAME}${query}`;
+  }
+
+  return `${DB_URL.replace(/\/+$/, "")}/${DB_NAME}`;
 };
 
 const connectDB = async () => {
@@ -23,6 +35,18 @@ const connectDB = async () => {
 
   if (cachedPromise) {
     return cachedPromise;
+  }
+
+  if (!listenersAttached) {
+    listenersAttached = true;
+    mongoose.connection.on("disconnected", () => {
+      cachedConnection = null;
+      cachedPromise = null;
+    });
+    mongoose.connection.on("error", () => {
+      cachedConnection = null;
+      cachedPromise = null;
+    });
   }
 
   const mongoUri = getMongoUri();
