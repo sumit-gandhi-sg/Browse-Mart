@@ -1,4 +1,5 @@
 import sendEmail from "./emailService.js";
+import { escapeHtml } from "../utility/validation.js";
 
 const emailWrapper = (title, bodyContent) => `
 <!DOCTYPE html>
@@ -26,7 +27,7 @@ const emailWrapper = (title, bodyContent) => `
     </div>
     <div class="content">
       <div class="badge">Security Alert</div>
-      <h2 style="margin-top: 0; color: #111827;">${title}</h2>
+      <h2 style="margin-top: 0; color: #111827;">${escapeHtml(title)}</h2>
       ${bodyContent}
     </div>
     <div class="footer">
@@ -38,10 +39,12 @@ const emailWrapper = (title, bodyContent) => `
 `;
 
 export const sendPasskeyAddedEmail = async ({ to, name, deviceName }) => {
+  const safeName = escapeHtml(name || "there");
+  const safeDevice = escapeHtml(deviceName || "Passkey Device");
   const subject = "Security Alert: New Passkey Added to Your BrowseMart Account";
   const bodyContent = `
-    <p>Hi ${name || "there"},</p>
-    <p>A new passkey <strong>"${deviceName || "Passkey Device"}"</strong> was successfully registered on your BrowseMart account.</p>
+    <p>Hi ${safeName},</p>
+    <p>A new passkey <strong>"${safeDevice}"</strong> was successfully registered on your BrowseMart account.</p>
     <p>With passkeys enabled, you can log in securely and passwordlessly using your device's biometric sensor or security key.</p>
     <div class="alert-box">
       <div class="alert-title">Didn't register this passkey?</div>
@@ -52,10 +55,12 @@ export const sendPasskeyAddedEmail = async ({ to, name, deviceName }) => {
 };
 
 export const sendPasskeyRemovedEmail = async ({ to, name, deviceName }) => {
+  const safeName = escapeHtml(name || "there");
+  const safeDevice = escapeHtml(deviceName || "Passkey Device");
   const subject = "Security Alert: Passkey Removed from Your BrowseMart Account";
   const bodyContent = `
-    <p>Hi ${name || "there"},</p>
-    <p>The passkey <strong>"${deviceName || "Passkey Device"}"</strong> has been removed from your BrowseMart account.</p>
+    <p>Hi ${safeName},</p>
+    <p>The passkey <strong>"${safeDevice}"</strong> has been removed from your BrowseMart account.</p>
     <div class="alert-box">
       <div class="alert-title">Didn't remove this passkey?</div>
       <p style="margin: 0; color: #7f1d1d; font-size: 13px;">If you did not initiate this change, someone else may have gained unauthorized access to your account. Please log in immediately, check your registered devices, and update your security settings.</p>
@@ -65,19 +70,22 @@ export const sendPasskeyRemovedEmail = async ({ to, name, deviceName }) => {
 };
 
 export const sendRecoveryEmailVerification = async ({ to, name, verifyUrl, otpCode }) => {
+  const safeName = escapeHtml(name || "there");
+  const safeOtp = escapeHtml(otpCode || "");
+  const safeVerifyUrl = escapeHtml(verifyUrl || "");
   const subject = "Verify Your Recovery Email for BrowseMart Passwordless Account";
   const bodyContent = `
-    <p>Hi ${name || "there"},</p>
+    <p>Hi ${safeName},</p>
     <p>Thank you for setting up passwordless passkey login with BrowseMart!</p>
     <p>Because your account uses passwordless passkeys, having a verified recovery email is essential to ensure you are never permanently locked out if you lose your device.</p>
     ${
-      otpCode
-        ? `<div style="text-align: center; margin: 24px 0;"><span style="font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #4f46e5; background: #eef2ff; padding: 12px 24px; border-radius: 8px; display: inline-block;">${otpCode}</span></div>`
+      safeOtp
+        ? `<div style="text-align: center; margin: 24px 0;"><span style="font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #4f46e5; background: #eef2ff; padding: 12px 24px; border-radius: 8px; display: inline-block;">${safeOtp}</span></div>`
         : ""
     }
     ${
-      verifyUrl
-        ? `<p style="text-align: center;"><a href="${verifyUrl}" class="btn">Verify Recovery Email</a></p>`
+      safeVerifyUrl
+        ? `<p style="text-align: center;"><a href="${safeVerifyUrl}" class="btn">Verify Recovery Email</a></p>`
         : ""
     }
     <p style="font-size: 13px; color: #6b7280;">If you did not create a BrowseMart account, you can safely ignore this email.</p>
@@ -92,31 +100,35 @@ export const sendPasskeyRecoveryInitiatedEmail = async ({
   statusUrl,
   cancelUrl,
 }) => {
+  const safeName = escapeHtml(name || "there");
+  const safeStatusUrl = escapeHtml(statusUrl || "");
+  const safeCancelUrl = escapeHtml(cancelUrl || "");
   const subject = "URGENT: Passkey Recovery Initiated for Your BrowseMart Account";
   const bodyContent = `
-    <p>Hi ${name || "there"},</p>
+    <p>Hi ${safeName},</p>
     <p>A request was made to recover access to your passwordless BrowseMart account via this recovery email.</p>
     <div class="alert-box">
       <div class="alert-title">Security Cooling-Off Period Active</div>
       <p style="margin: 0; color: #7f1d1d; font-size: 13px;">
-        To protect your account against unauthorized recovery, a mandatory <strong>${coolingOffHours}-hour cooling-off period</strong> has started. During this time, the recovery cannot be finalized without giving you time to respond.
+        To protect your account against unauthorized recovery, a mandatory <strong>${escapeHtml(coolingOffHours)}-hour cooling-off period</strong> has started. During this time, the recovery cannot be finalized without giving you time to respond.
       </p>
     </div>
     <p>If you requested this recovery, you can track the cooling-off status and register your replacement passkey once the period ends:</p>
-    <p style="text-align: center;"><a href="${statusUrl}" class="btn">View Recovery Status</a></p>
+    <p style="text-align: center;"><a href="${safeStatusUrl}" class="btn">View Recovery Status</a></p>
     <div style="margin-top: 30px; padding-top: 20px; border-top: 1px dashed #e5e7eb;">
       <p style="color: #dc2626; font-weight: 600; margin-bottom: 8px;">If you DID NOT request this recovery:</p>
       <p style="font-size: 14px; margin-top: 0;">Click the button below immediately to cancel the recovery and protect your account:</p>
-      <p style="text-align: center;"><a href="${cancelUrl}" class="btn btn-danger">Cancel Recovery Immediately</a></p>
+      <p style="text-align: center;"><a href="${safeCancelUrl}" class="btn btn-danger">Cancel Recovery Immediately</a></p>
     </div>
   `;
   return await sendEmail(to, subject, emailWrapper("Passkey Recovery Initiated", bodyContent));
 };
 
 export const sendPasskeyRecoveryCancelledEmail = async ({ to, name }) => {
+  const safeName = escapeHtml(name || "there");
   const subject = "Passkey Recovery Cancelled for Your BrowseMart Account";
   const bodyContent = `
-    <p>Hi ${name || "there"},</p>
+    <p>Hi ${safeName},</p>
     <p>The pending passkey recovery request for your BrowseMart account has been successfully <strong>cancelled</strong>.</p>
     <p>Your existing passkeys remain active and secure.</p>
   `;

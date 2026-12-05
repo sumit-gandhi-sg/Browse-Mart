@@ -1,12 +1,13 @@
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
 import { google } from "googleapis";
 
 /**
  * GET /api/auth/google
- * Creates a fresh oauth2Client per request and returns the Google OAuth URL.
+ * Creates a fresh oauth2Client per request and returns the Google OAuth URL with signed state.
  */
 const googleAuth = (req, res) => {
   try {
-    // ✅ New client per request — safe for serverless
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET,
@@ -18,10 +19,17 @@ const googleAuth = (req, res) => {
       "https://www.googleapis.com/auth/userinfo.email",
     ];
 
+    const state = jwt.sign(
+      { purpose: "oauth_state", nonce: crypto.randomUUID() },
+      process.env.JWT_SECRET_KEY,
+      { expiresIn: "10m" }
+    );
+
     const authUrl = oauth2Client.generateAuthUrl({
       access_type: "offline",
       scope: scopes,
       prompt: "select_account",
+      state,
     });
 
     return res.status(200).json({ success: true, url: authUrl });

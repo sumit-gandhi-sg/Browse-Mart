@@ -2,16 +2,21 @@ import User from "../model/userSchema.js";
 
 const checkUserStatus = async (req, res, next) => {
   try {
-    const foundedUser = req?.user; // Assuming userAuthentication middleware has run
-    
+    const foundedUser = req?.user;
+
     if (!foundedUser || !foundedUser._id) {
-       return res.status(401).json({ success: false, message: "Unauthorized" });
+      return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
-    // Always fetch the freshest status from the DB to prevent 'zombie' active tokens
     const liveUser = await User.findById(foundedUser._id).select("status");
 
-    if (liveUser?.status === "blocked") {
+    if (!liveUser) {
+      return res
+        .status(401)
+        .json({ success: false, message: "User account no longer exists." });
+    }
+
+    if (liveUser.status === "blocked") {
       return res.status(403).json({
         success: false,
         message: "Your account has been suspended by the administrator.",
@@ -21,7 +26,10 @@ const checkUserStatus = async (req, res, next) => {
     next();
   } catch (error) {
     console.error("Status Check Error:", error);
-    res.status(500).json({ success: false, message: "Internal server error during status validation." });
+    res.status(500).json({
+      success: false,
+      message: "Internal server error during status validation.",
+    });
   }
 };
 

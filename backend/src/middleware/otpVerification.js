@@ -1,21 +1,36 @@
 import User from "../model/userSchema.js";
+import { normalizeEmail } from "../utility/validation.js";
 
 const otpVerification = async (req, res, next) => {
-  const { email, otp } = req.body;
+  const { email, otp } = req.body || {};
   try {
-    if (!email || !otp) {
+    const normalizedEmail = normalizeEmail(email);
+    const otpString =
+      typeof otp === "string" || typeof otp === "number"
+        ? otp.toString().trim()
+        : "";
+
+    if (!normalizedEmail || !otpString) {
       return res
         .status(400)
         .json({ success: false, message: "Email and OTP are required!" });
     }
-    const user = await User.findOne({ email: email?.toString()?.trim() });
 
-    if (!user)
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
       return res
         .status(400)
         .json({ success: false, message: "You are not a Registered User!" });
+    }
 
-    // Check if OTP exists and is not expired
+    if (user.status === "blocked") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended by the administrator.",
+      });
+    }
+
     if (!user.otp || !user.otpExpireAt) {
       return res.status(400).json({
         success: false,
@@ -23,28 +38,48 @@ const otpVerification = async (req, res, next) => {
       });
     }
 
-    // Debug logs
-    // console.log("=== OTP VERIFICATION DEBUG ===");
-    // console.log("Received OTP:", otp.toString().trim());
-    // console.log("OTP Expiry:", user.otpExpireAt);
-    // console.log("Current Time:", new Date());
-    // console.log("Is Expired:", new Date() > user.otpExpireAt);
-    // console.log("==============================");
-
-    const isOtpValid = await user.compareOtp(otp.toString().trim());
-    console.log("OTP Valid:", isOtpValid);
-
-    if (!isOtpValid || new Date() > user.otpExpireAt) {
+    if (new Date() > user.otpExpireAt) {
       return res.status(400).json({
         success: false,
         message: "Invalid or Expired OTP! Please try again.",
       });
     }
-    user.otp = null;
-    user.otpExpireAt = null;
-    user.isVerified = true;
-    await user.save();
-    req.user = user;
+
+    const storedOtpHash = user.otp;
+    const isOtpValid = await user.compareOtp(otpString);
+
+    if (!isOtpValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or Expired OTP! Please try again.",
+      });
+    }
+
+    // Atomically consume the OTP so concurrent requests cannot reuse it
+    const consumedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        otp: storedOtpHash,
+        otpExpireAt: { $gt: new Date() },
+      },
+      {
+        $set: {
+          otp: null,
+          otpExpireAt: null,
+          isVerified: true,
+        },
+      },
+      { new: true }
+    );
+
+    if (!consumedUser) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP has already been used or expired. Please request a new one.",
+      });
+    }
+
+    req.user = consumedUser;
     next();
   } catch (error) {
     console.error("OTP Verification Error:", error);

@@ -1,43 +1,38 @@
 import sendOtpEmail from "../../services/otpService.js";
 import User from "../../model/userSchema.js";
+import { normalizeEmail } from "../../utility/validation.js";
 
-const login = async (req, res, next) => {
-  const { email, password } = req.body;
-  // Validate email and password
+const login = async (req, res) => {
+  const { email, password } = req.body || {};
   try {
-    if (!email || !password) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail || typeof password !== "string" || !password) {
       return res
         .status(400)
         .json({ success: false, message: "All fields are required" });
     }
 
-    const existingUser = await User.findOne({ email: email?.trim() });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (!existingUser) {
       return res
         .status(404)
         .json({ success: false, message: "User Not Found" });
     }
 
-    // --- ADMIN ENFORCEMENT: Block Suspended Users Instantly ---
     if (existingUser.status === "blocked") {
       return res.status(403).json({
         success: false,
         message: "Your account has been suspended by the administrator.",
       });
     }
-    // --------------------------------------------------------
 
-
-    // --- GOOGLE-ONLY ACCOUNT GUARD ---
-    // If the user signed up via Google and has never set a password
     if (!existingUser.password || existingUser.hasPassword === false) {
       return res.status(400).json({
         success: false,
         message:
-          "This account uses Google Sign-In. Please log in with Google, or set a password from your Profile settings.",
+          "This account uses Google Sign-In or Passkey. Please log in with that method, or set a password from your Profile settings.",
       });
     }
-    // --------------------------------
 
     const validPassword = await existingUser.passwordCompare(password);
     if (!validPassword) {
@@ -45,9 +40,10 @@ const login = async (req, res, next) => {
         .status(401)
         .json({ success: false, message: "Invalid Credentials" });
     }
-    if (!existingUser?.isVerified) {
+
+    if (!existingUser.isVerified) {
       const hashedOtp = await sendOtpEmail(
-        existingUser?.email,
+        existingUser.email,
         "Your Registration OTP"
       );
 
@@ -58,15 +54,8 @@ const login = async (req, res, next) => {
         });
       }
 
-      const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-
-      // console.log("=== LOGIN OTP GENERATION ===");
-      // console.log("OTP Expiry Set To:", otpExpires);
-      // console.log("Current Time:", new Date());
-      // console.log("===========================");
-
       existingUser.otp = hashedOtp;
-      existingUser.otpExpireAt = otpExpires;
+      existingUser.otpExpireAt = new Date(Date.now() + 10 * 60 * 1000);
       await existingUser.save();
 
       return res.status(403).json({
@@ -76,18 +65,19 @@ const login = async (req, res, next) => {
         email: existingUser.email,
       });
     }
+
     return res.status(200).json({
       success: true,
       message: "User logged in successfully",
-      AuthToken: await existingUser.generateToken(),
+      AuthToken: existingUser.generateToken(),
     });
   } catch (err) {
-    res?.status(500).json({
+    console.error("Login Error:", err);
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error",
-      error: err.message,
-      rowError: err,
     });
   }
 };
+
 export default login;

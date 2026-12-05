@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import sendEmail from "./emailService.js";
 import bcrypt from "bcrypt";
 
@@ -59,7 +60,7 @@ const getOtpTemplateConfig = (subject = "") => {
 
 const sendOtpEmail = async (email, subject) => {
   try {
-    const otp = Math.floor(100000 + Math.random() * 900000);
+    const otp = crypto.randomInt(100000, 1000000);
     const salt = await bcrypt.genSalt(10);
     const hashOtp = await bcrypt.hash(otp.toString()?.trim(), salt);
     const template = getOtpTemplateConfig(subject);

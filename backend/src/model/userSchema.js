@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: false, default: null },
     googleId: { type: String, default: null },
     hasPassword: { type: Boolean, default: true }, // false for Google-only accounts
@@ -57,7 +57,7 @@ const userSchema = new mongoose.Schema(
       default: "active",
     },
   },
-  { timeStampes: true } // Preserving typo as it was in original
+  { timestamps: true }
 );
 
 userSchema.pre("save", async function (next) {
@@ -90,16 +90,17 @@ userSchema.methods.generateToken = function () {
 };
 userSchema.methods.passwordCompare = async function (plainPassword) {
   const user = this;
+  if (!user.password || typeof plainPassword !== "string" || !plainPassword) {
+    return false;
+  }
   return await bcrypt.compare(plainPassword, user.password);
 };
 userSchema.methods.compareOtp = async function (plainOtp) {
   const user = this;
-  console.log("Comparing OTPs:", {
-    plainOtp: plainOtp.toString(),
-    storedOtp: user.otp,
-  });
-  console.log(this);
-  return await bcrypt.compare(plainOtp.toString(), user.otp);
+  if (!user.otp || plainOtp === null || plainOtp === undefined) {
+    return false;
+  }
+  return await bcrypt.compare(plainOtp.toString().trim(), user.otp);
 };
 
 const User = mongoose.model("User", userSchema);

@@ -43,24 +43,14 @@ const webauthnChallengeSchema = new mongoose.Schema({
   },
   expiresAt: {
     type: Date,
-    default: () => new Date(Date.now() + 5 * 60 * 1000), // 5 minutes validity
+    default: () => new Date(Date.now() + 5 * 60 * 1000),
   },
   createdAt: {
     type: Date,
     default: Date.now,
-    expires: 300, // Automatically expired and removed after 300 seconds (5 minutes)
+    expires: 300,
   },
 });
-
-// Drop legacy 60s index if present
-try {
-  mongoose.connection.on("open", () => {
-    mongoose.connection.db
-      .collection("webauthnchallenges")
-      .dropIndex("createdAt_1")
-      .catch(() => {});
-  });
-} catch (e) {}
 
 const WebauthnChallenge = mongoose.model(
   "WebauthnChallenge",

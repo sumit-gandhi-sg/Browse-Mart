@@ -15,8 +15,6 @@ import WebauthnRecovery from "../../model/webauthnRecoverySchema.js";
 import sendOtpEmail from "../../services/otpService.js";
 import {
   RP_NAME,
-  RP_ID,
-  EXPECTED_ORIGIN,
   RECOVERY_COOLING_OFF_HOURS,
   checkHttpsRequirement,
   getRpID,
@@ -25,12 +23,11 @@ import {
 import {
   sendPasskeyAddedEmail,
   sendPasskeyRemovedEmail,
-  sendRecoveryEmailVerification,
   sendPasskeyRecoveryInitiatedEmail,
   sendPasskeyRecoveryCancelledEmail,
 } from "../../services/webauthnEmailService.js";
+import { isValidObjectId, normalizeEmail } from "../../utility/validation.js";
 
-// Helper to generate a step-up token
 const generateStepUpToken = (userId) => {
   return jwt.sign(
     { userId: userId.toString(), purpose: "passkey_step_up" },
@@ -49,21 +46,25 @@ export const generateRegistrationOptionsHandler = async (req, res) => {
       });
     }
 
-    let user = req.user;
-    let email = req.body.email?.toLowerCase().trim();
-    let name = req.body.name?.trim();
+    const user = req.user;
+    let email = normalizeEmail(req.body?.email);
+    let name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
 
     let userIdString;
     let existingCredentials = [];
 
     if (user) {
-      // User is already logged in and adding an additional passkey
+      if (user.status === "blocked") {
+        return res.status(403).json({
+          success: false,
+          message: "Your account has been suspended by the administrator.",
+        });
+      }
       userIdString = user._id.toString();
       email = user.email;
       name = user.name;
       existingCredentials = await WebauthnCredential.find({ user_id: user._id });
     } else {
-      // New user registration
       if (!email) {
         return res.status(400).json({
           success: false,
@@ -71,19 +72,17 @@ export const generateRegistrationOptionsHandler = async (req, res) => {
         });
       }
 
-      // Check if user already exists
+      // Prevent unauthenticated takeover of existing accounts
       const existingUser = await User.findOne({ email });
       if (existingUser) {
-        user = existingUser;
-        userIdString = existingUser._id.toString();
-        name = existingUser.name;
-        existingCredentials = await WebauthnCredential.find({
-          user_id: existingUser._id,
+        return res.status(409).json({
+          success: false,
+          message:
+            "An account with this email already exists. Please log in first and add a passkey from Profile > Security.",
         });
-      } else {
-        // Create an ObjectId for the new user
-        userIdString = new mongoose.Types.ObjectId().toString();
       }
+
+      userIdString = new mongoose.Types.ObjectId().toString();
     }
 
     const rpID = getRpID(req);
@@ -96,7 +95,7 @@ export const generateRegistrationOptionsHandler = async (req, res) => {
       userName: email,
       userDisplayName: name || email,
       attestationType: "none",
-      timeout: 300000, // 5 minutes
+      timeout: 300000,
       excludeCredentials: existingCredentials.map((cred) => ({
         id: cred.credential_id,
         transports: cred.transports || [],
@@ -130,7 +129,6 @@ export const generateRegistrationOptionsHandler = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to generate passkey registration options.",
-      error: error.message,
     });
   }
 };
@@ -138,23 +136,28 @@ export const generateRegistrationOptionsHandler = async (req, res) => {
 // 2. Verify Registration Response
 export const verifyRegistrationResponseHandler = async (req, res) => {
   try {
-    const { attResp, challengeKey, deviceName } = req.body;
-    if (!attResp || !challengeKey) {
+    const { attResp, challengeKey, deviceName } = req.body || {};
+    if (!attResp || typeof challengeKey !== "string" || !challengeKey) {
       return res.status(400).json({
         success: false,
         message: "Missing passkey response or challenge key.",
       });
     }
 
-    const storedChallenge = await WebauthnChallenge.findOne({
+    const challengeQuery = {
       challengeKey,
       type: "registration",
-    });
+      expiresAt: { $gt: new Date() },
+      ...(req.user ? { user_id: req.user._id } : { user_id: null }),
+    };
+
+    const storedChallenge = await WebauthnChallenge.findOneAndDelete(challengeQuery);
 
     if (!storedChallenge) {
       return res.status(400).json({
         success: false,
-        message: "Registration challenge has expired or is invalid. Please try again.",
+        message:
+          "Registration challenge has expired or is invalid. Please try again.",
       });
     }
 
@@ -185,8 +188,7 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
     }
 
     const { registrationInfo } = verification;
-    const credentialID =
-      registrationInfo.credential?.id || attResp.id;
+    const credentialID = registrationInfo.credential?.id || attResp.id;
     const credentialPublicKey = Buffer.from(
       registrationInfo.credential?.publicKey
     );
@@ -198,46 +200,53 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
     const backedUp = !!registrationInfo.credentialBackedUp;
 
     let user = req.user;
-    if (!user) {
-      if (storedChallenge.user_id) {
-        user = await User.findById(storedChallenge.user_id);
-      }
-      if (!user) {
-        user = await User.findOne({ email: storedChallenge.email });
-      }
-      if (!user) {
-        // Create new passwordless user
-        user = new User({
-          _id: storedChallenge.userHandle
-            ? new mongoose.Types.ObjectId(storedChallenge.userHandle)
-            : new mongoose.Types.ObjectId(),
-          name: storedChallenge.name || "Passkey User",
-          email: storedChallenge.email,
-          password: null,
-          hasPassword: false,
-          isVerified: false,
-          recovery_email_verified_at: null,
-          status: "active",
+    if (user) {
+      if (user.status === "blocked") {
+        return res.status(403).json({
+          success: false,
+          message: "Your account has been suspended by the administrator.",
         });
-        await user.save();
       }
+    } else {
+      const existingUser = await User.findOne({ email: storedChallenge.email });
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "An account with this email already exists. Please log in first.",
+        });
+      }
+
+      user = new User({
+        _id: storedChallenge.userHandle
+          ? new mongoose.Types.ObjectId(storedChallenge.userHandle)
+          : new mongoose.Types.ObjectId(),
+        name: storedChallenge.name || "Passkey User",
+        email: storedChallenge.email,
+        password: null,
+        hasPassword: false,
+        isVerified: false,
+        recovery_email_verified_at: null,
+        status: "active",
+      });
+      await user.save();
     }
 
-    // Save the passkey credential
+    const safeDeviceName =
+      typeof deviceName === "string" && deviceName.trim()
+        ? deviceName.trim().slice(0, 100)
+        : "Passkey Device";
+
     await WebauthnCredential.create({
       user_id: user._id,
       credential_id: credentialID,
       public_key: credentialPublicKey,
       sign_count: counter,
       transports,
-      device_name: deviceName || "Passkey Device",
+      device_name: safeDeviceName,
       backed_up: backedUp,
     });
 
-    // Delete the used challenge
-    await WebauthnChallenge.deleteOne({ _id: storedChallenge._id });
-
-    // Trigger recovery email verification if not yet verified
     if (!user.recovery_email_verified_at) {
       try {
         const hashedOtp = await sendOtpEmail(
@@ -254,14 +263,13 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
       }
     }
 
-    // Send security notification email
     sendPasskeyAddedEmail({
       to: user.email,
       name: user.name,
-      deviceName: deviceName || "Passkey Device",
+      deviceName: safeDeviceName,
     }).catch((err) => console.error("Error sending passkey added email:", err));
 
-    const token = await user.generateToken();
+    const token = user.generateToken();
 
     return res.status(200).json({
       success: true,
@@ -281,7 +289,37 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to verify passkey registration.",
-      error: error.message,
+    });
+  }
+};
+
+// 2b. Verify Recovery Email OTP for Passkey Signups
+export const verifyRecoveryEmailHandler = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification failed.",
+      });
+    }
+
+    user.recovery_email_verified_at = new Date();
+    await user.save();
+
+    const token = user.generateToken();
+
+    return res.status(200).json({
+      success: true,
+      message: "Recovery email verified successfully!",
+      AuthToken: token,
+      recovery_email_verified_at: user.recovery_email_verified_at,
+    });
+  } catch (error) {
+    console.error("Error verifying recovery email:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify recovery email.",
     });
   }
 };
@@ -301,8 +339,8 @@ export const generateAuthenticationOptionsHandler = async (req, res) => {
 
     const options = await generateAuthenticationOptions({
       rpID,
-      timeout: 300000, // 5 minutes
-      allowCredentials: [], // Discoverable credential / usernameless
+      timeout: 300000,
+      allowCredentials: [],
       userVerification: "required",
     });
 
@@ -325,7 +363,6 @@ export const generateAuthenticationOptionsHandler = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to generate passkey authentication options.",
-      error: error.message,
     });
   }
 };
@@ -333,27 +370,28 @@ export const generateAuthenticationOptionsHandler = async (req, res) => {
 // 4. Verify Authentication Response
 export const verifyAuthenticationResponseHandler = async (req, res) => {
   try {
-    const { authResp, challengeKey } = req.body;
-    if (!authResp || !challengeKey) {
+    const { authResp, challengeKey } = req.body || {};
+    if (!authResp || typeof challengeKey !== "string" || !challengeKey) {
       return res.status(400).json({
         success: false,
         message: "Missing authentication response or challenge key.",
       });
     }
 
-    const storedChallenge = await WebauthnChallenge.findOne({
+    const storedChallenge = await WebauthnChallenge.findOneAndDelete({
       challengeKey,
       type: "authentication",
+      expiresAt: { $gt: new Date() },
     });
 
     if (!storedChallenge) {
       return res.status(400).json({
         success: false,
-        message: "Authentication challenge has expired or is invalid. Please try again.",
+        message:
+          "Authentication challenge has expired or is invalid. Please try again.",
       });
     }
 
-    // Look up credential by ID
     const credentialId = authResp.id;
     const cred = await WebauthnCredential.findOne({
       credential_id: credentialId,
@@ -366,7 +404,6 @@ export const verifyAuthenticationResponseHandler = async (req, res) => {
       });
     }
 
-    // Confirm userHandle matches credential owner if userHandle is provided
     if (authResp.response?.userHandle) {
       let handleStr = "";
       try {
@@ -374,7 +411,7 @@ export const verifyAuthenticationResponseHandler = async (req, res) => {
           authResp.response.userHandle,
           "base64url"
         ).toString("utf8");
-      } catch (e) {
+      } catch {
         handleStr = authResp.response.userHandle;
       }
       if (
@@ -425,7 +462,8 @@ export const verifyAuthenticationResponseHandler = async (req, res) => {
       console.error("[WebAuthn] verifyAuthenticationResponse error:", verifyErr);
       return res.status(401).json({
         success: false,
-        message: verifyErr?.message || "Passkey authentication verification failed.",
+        message:
+          verifyErr?.message || "Passkey authentication verification failed.",
       });
     }
 
@@ -438,23 +476,17 @@ export const verifyAuthenticationResponseHandler = async (req, res) => {
 
     const { newCounter } = verification.authenticationInfo;
 
-    // Check for sign count regression (log as signal, do not hard-block)
     if (newCounter < cred.sign_count && newCounter !== 0) {
       console.warn(
         `[Passkey Signal] Sign count regression detected for credential ${cred.credential_id}. Previous: ${cred.sign_count}, New: ${newCounter}`
       );
     }
 
-    // Update credential usage
     cred.sign_count = newCounter;
     cred.last_used_at = new Date();
     await cred.save();
 
-    // Delete used challenge
-    await WebauthnChallenge.deleteOne({ _id: storedChallenge._id });
-
-    // Issue JWT session token
-    const token = await user.generateToken();
+    const token = user.generateToken();
 
     return res.status(200).json({
       success: true,
@@ -474,7 +506,6 @@ export const verifyAuthenticationResponseHandler = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to verify passkey authentication.",
-      error: error.message,
     });
   }
 };
@@ -512,9 +543,16 @@ export const getCredentialsHandler = async (req, res) => {
 export const renameCredentialHandler = async (req, res) => {
   try {
     const { id } = req.params;
-    const { device_name } = req.body;
+    const { device_name } = req.body || {};
 
-    if (!device_name || !device_name.trim()) {
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid passkey ID.",
+      });
+    }
+
+    if (typeof device_name !== "string" || !device_name.trim()) {
       return res.status(400).json({
         success: false,
         message: "Device name cannot be empty.",
@@ -533,7 +571,7 @@ export const renameCredentialHandler = async (req, res) => {
       });
     }
 
-    cred.device_name = device_name.trim();
+    cred.device_name = device_name.trim().slice(0, 100);
     await cred.save();
 
     return res.status(200).json({
@@ -575,7 +613,7 @@ export const generateReauthOptionsHandler = async (req, res) => {
 
     const options = await generateAuthenticationOptions({
       rpID,
-      timeout: 300000, // 5 minutes
+      timeout: 300000,
       allowCredentials: credentials.map((cred) => ({
         id: cred.credential_id,
         transports: cred.transports || [],
@@ -610,18 +648,19 @@ export const generateReauthOptionsHandler = async (req, res) => {
 // 8. Step-Up Re-Authentication Verify
 export const verifyReauthResponseHandler = async (req, res) => {
   try {
-    const { authResp, challengeKey } = req.body;
-    if (!authResp || !challengeKey) {
+    const { authResp, challengeKey } = req.body || {};
+    if (!authResp || typeof challengeKey !== "string" || !challengeKey) {
       return res.status(400).json({
         success: false,
         message: "Missing authentication response or challenge key.",
       });
     }
 
-    const storedChallenge = await WebauthnChallenge.findOne({
+    const storedChallenge = await WebauthnChallenge.findOneAndDelete({
       challengeKey,
       type: "reauth",
       user_id: req.user._id,
+      expiresAt: { $gt: new Date() },
     });
 
     if (!storedChallenge) {
@@ -646,18 +685,26 @@ export const verifyReauthResponseHandler = async (req, res) => {
     const expectedRPID = storedChallenge.rpID || getRpID(req);
     const expectedOrigin = storedChallenge.origin || getExpectedOrigin(req);
 
-    const verification = await verifyAuthenticationResponse({
-      response: authResp,
-      expectedChallenge: storedChallenge.challenge,
-      expectedOrigin,
-      expectedRPID,
-      credential: {
-        id: cred.credential_id,
-        publicKey: cred.public_key,
-        counter: cred.sign_count,
-        transports: cred.transports || [],
-      },
-    });
+    let verification;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response: authResp,
+        expectedChallenge: storedChallenge.challenge,
+        expectedOrigin,
+        expectedRPID,
+        credential: {
+          id: cred.credential_id,
+          publicKey: cred.public_key,
+          counter: cred.sign_count,
+          transports: cred.transports || [],
+        },
+      });
+    } catch (verifyErr) {
+      return res.status(401).json({
+        success: false,
+        message: verifyErr?.message || "Re-authentication failed.",
+      });
+    }
 
     if (!verification.verified) {
       return res.status(401).json({
@@ -666,11 +713,10 @@ export const verifyReauthResponseHandler = async (req, res) => {
       });
     }
 
-    cred.sign_count = verification.authenticationInfo?.newCounter ?? cred.sign_count;
+    cred.sign_count =
+      verification.authenticationInfo?.newCounter ?? cred.sign_count;
     cred.last_used_at = new Date();
     await cred.save();
-
-    await WebauthnChallenge.deleteOne({ _id: storedChallenge._id });
 
     const stepUpToken = generateStepUpToken(req.user._id);
 
@@ -692,14 +738,21 @@ export const verifyReauthResponseHandler = async (req, res) => {
 export const deleteCredentialHandler = async (req, res) => {
   try {
     const { id } = req.params;
-    const stepUpToken = req.headers["x-step-up-token"] || req.body.stepUpToken;
+    const stepUpToken = req.headers["x-step-up-token"] || req.body?.stepUpToken;
 
-    // Verify step-up authentication token
-    if (!stepUpToken) {
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid passkey ID.",
+      });
+    }
+
+    if (!stepUpToken || typeof stepUpToken !== "string") {
       return res.status(401).json({
         success: false,
         requiresStepUp: true,
-        message: "Please re-authenticate with your passkey before deleting a security key.",
+        message:
+          "Please re-authenticate with your passkey before deleting a security key.",
       });
     }
 
@@ -715,11 +768,12 @@ export const deleteCredentialHandler = async (req, res) => {
           message: "Invalid re-authentication token. Please try again.",
         });
       }
-    } catch (err) {
+    } catch {
       return res.status(401).json({
         success: false,
         requiresStepUp: true,
-        message: "Re-authentication expired. Please confirm your identity again.",
+        message:
+          "Re-authentication expired. Please confirm your identity again.",
       });
     }
 
@@ -735,34 +789,65 @@ export const deleteCredentialHandler = async (req, res) => {
       });
     }
 
-    // Refuse to delete if it would leave the account with zero passkeys and no password
-    const allCreds = await WebauthnCredential.find({ user_id: req.user._id });
-    if (allCreds.length <= 1) {
-      const hasAlternativeAccess =
-        req.user.password && req.user.hasPassword !== false;
+    const hasAlternativeAccess =
+      Boolean(req.user.password) && req.user.hasPassword !== false;
 
-      if (!hasAlternativeAccess) {
+    const allCreds = await WebauthnCredential.find({ user_id: req.user._id });
+    if (allCreds.length <= 1 && !hasAlternativeAccess) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Cannot delete your only passkey. Please add another passkey or set an account password first to prevent permanent lockout.",
+      });
+    }
+
+    const deletedCred = await WebauthnCredential.findOneAndDelete({
+      _id: cred._id,
+      user_id: req.user._id,
+    });
+
+    if (!deletedCred) {
+      return res.status(404).json({
+        success: false,
+        message: "Passkey already removed.",
+      });
+    }
+
+    // Re-check post-delete count for passwordless accounts to eliminate concurrent deletion race
+    if (!hasAlternativeAccess) {
+      const remainingCount = await WebauthnCredential.countDocuments({
+        user_id: req.user._id,
+      });
+      if (remainingCount === 0) {
+        await WebauthnCredential.create({
+          _id: deletedCred._id,
+          user_id: deletedCred.user_id,
+          credential_id: deletedCred.credential_id,
+          public_key: deletedCred.public_key,
+          sign_count: deletedCred.sign_count,
+          transports: deletedCred.transports,
+          device_name: deletedCred.device_name,
+          backed_up: deletedCred.backed_up,
+          created_at: deletedCred.created_at,
+          last_used_at: deletedCred.last_used_at,
+        });
         return res.status(400).json({
           success: false,
           message:
-            "Cannot delete your only passkey. Please add another passkey or set an account password first to prevent permanent lockout.",
+            "Cannot delete your only passkey. Please add another passkey or set an account password first.",
         });
       }
     }
 
-    const deviceName = cred.device_name;
-    await WebauthnCredential.deleteOne({ _id: cred._id });
-
-    // Send security notification email
     sendPasskeyRemovedEmail({
       to: req.user.email,
       name: req.user.name,
-      deviceName,
+      deviceName: deletedCred.device_name,
     }).catch((err) => console.error("Error sending passkey removed email:", err));
 
     return res.status(200).json({
       success: true,
-      message: `Passkey "${deviceName}" removed successfully.`,
+      message: `Passkey "${deletedCred.device_name}" removed successfully.`,
     });
   } catch (error) {
     console.error("Error deleting passkey:", error);
@@ -776,24 +861,29 @@ export const deleteCredentialHandler = async (req, res) => {
 // 10. Account Recovery: Request Magic Link
 export const requestRecoveryHandler = async (req, res) => {
   try {
-    const { email } = req.body;
-    if (!email) {
+    const normalizedEmail = normalizeEmail(req.body?.email);
+    if (!normalizedEmail) {
       return res.status(400).json({
         success: false,
         message: "Recovery email is required.",
       });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
-    if (!user) {
-      // Don't leak user existence; return generic success message
-      return res.status(200).json({
-        success: true,
-        message: "If an account with this recovery email exists, recovery instructions have been sent.",
-      });
+    const genericSuccess = {
+      success: true,
+      message:
+        "If an account with this verified recovery email exists, recovery instructions have been sent.",
+    };
+
+    const user = await User.findOne({ email: normalizedEmail });
+    if (
+      !user ||
+      user.status === "blocked" ||
+      (!user.recovery_email_verified_at && !user.isVerified)
+    ) {
+      return res.status(200).json(genericSuccess);
     }
 
-    // Cancel any previous pending recoveries
     await WebauthnRecovery.updateMany(
       { user_id: user._id, status: "cooling_off" },
       { status: "cancelled" }
@@ -825,10 +915,7 @@ export const requestRecoveryHandler = async (req, res) => {
       cancelUrl,
     });
 
-    return res.status(200).json({
-      success: true,
-      message: "Recovery instructions have been sent to your verified recovery email.",
-    });
+    return res.status(200).json(genericSuccess);
   } catch (error) {
     console.error("Error requesting passkey recovery:", error);
     return res.status(500).json({
@@ -842,10 +929,21 @@ export const requestRecoveryHandler = async (req, res) => {
 export const cancelRecoveryHandler = async (req, res) => {
   try {
     const { cancelToken } = req.params;
-    const recovery = await WebauthnRecovery.findOne({
-      cancel_token: cancelToken,
-      status: "cooling_off",
-    });
+    if (typeof cancelToken !== "string" || !cancelToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid cancel token.",
+      });
+    }
+
+    const recovery = await WebauthnRecovery.findOneAndUpdate(
+      {
+        cancel_token: cancelToken,
+        status: "cooling_off",
+      },
+      { $set: { status: "cancelled" } },
+      { new: true }
+    );
 
     if (!recovery) {
       return res.status(404).json({
@@ -854,20 +952,20 @@ export const cancelRecoveryHandler = async (req, res) => {
       });
     }
 
-    recovery.status = "cancelled";
-    await recovery.save();
-
     const user = await User.findById(recovery.user_id);
     if (user) {
       sendPasskeyRecoveryCancelledEmail({
         to: user.email,
         name: user.name,
-      }).catch((err) => console.error("Error sending recovery cancelled email:", err));
+      }).catch((err) =>
+        console.error("Error sending recovery cancelled email:", err)
+      );
     }
 
     return res.status(200).json({
       success: true,
-      message: "The pending account recovery has been successfully cancelled. Your account remains secure.",
+      message:
+        "The pending account recovery has been successfully cancelled. Your account remains secure.",
     });
   } catch (error) {
     console.error("Error cancelling recovery:", error);
@@ -882,6 +980,13 @@ export const cancelRecoveryHandler = async (req, res) => {
 export const getRecoveryStatusHandler = async (req, res) => {
   try {
     const { recoveryToken } = req.params;
+    if (typeof recoveryToken !== "string" || !recoveryToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid recovery token.",
+      });
+    }
+
     const recovery = await WebauthnRecovery.findOne({
       recovery_token: recoveryToken,
     });
@@ -931,7 +1036,14 @@ export const getRecoveryStatusHandler = async (req, res) => {
 // 13. Account Recovery: Generate Registration Options for Replacement Passkey
 export const recoveryRegistrationOptionsHandler = async (req, res) => {
   try {
-    const { recoveryToken } = req.body;
+    const { recoveryToken } = req.body || {};
+    if (typeof recoveryToken !== "string" || !recoveryToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Recovery token is required.",
+      });
+    }
+
     const recovery = await WebauthnRecovery.findOne({
       recovery_token: recoveryToken,
       status: "cooling_off",
@@ -960,6 +1072,13 @@ export const recoveryRegistrationOptionsHandler = async (req, res) => {
       });
     }
 
+    if (user.status === "blocked") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended by the administrator.",
+      });
+    }
+
     const rpID = getRpID(req);
     const origin = getExpectedOrigin(req);
 
@@ -970,7 +1089,7 @@ export const recoveryRegistrationOptionsHandler = async (req, res) => {
       userName: user.email,
       userDisplayName: user.name || user.email,
       attestationType: "none",
-      timeout: 300000, // 5 minutes
+      timeout: 300000,
       authenticatorSelection: {
         residentKey: "required",
         userVerification: "required",
@@ -1005,7 +1124,20 @@ export const recoveryRegistrationOptionsHandler = async (req, res) => {
 // 14. Account Recovery: Complete and Register Replacement Passkey
 export const completeRecoveryHandler = async (req, res) => {
   try {
-    const { recoveryToken, challengeKey, attResp, deviceName } = req.body;
+    const { recoveryToken, challengeKey, attResp, deviceName } = req.body || {};
+    if (
+      typeof recoveryToken !== "string" ||
+      !recoveryToken ||
+      typeof challengeKey !== "string" ||
+      !challengeKey ||
+      !attResp
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Recovery token, challenge key, and attestation response are required.",
+      });
+    }
+
     const recovery = await WebauthnRecovery.findOne({
       recovery_token: recoveryToken,
       status: "cooling_off",
@@ -1025,10 +1157,26 @@ export const completeRecoveryHandler = async (req, res) => {
       });
     }
 
-    const storedChallenge = await WebauthnChallenge.findOne({
+    const user = await User.findById(recovery.user_id);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (user.status === "blocked") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended by the administrator.",
+      });
+    }
+
+    const storedChallenge = await WebauthnChallenge.findOneAndDelete({
       challengeKey,
       type: "recovery",
       user_id: recovery.user_id,
+      expiresAt: { $gt: new Date() },
     });
 
     if (!storedChallenge) {
@@ -1041,17 +1189,43 @@ export const completeRecoveryHandler = async (req, res) => {
     const expectedRPID = storedChallenge.rpID || getRpID(req);
     const expectedOrigin = storedChallenge.origin || getExpectedOrigin(req);
 
-    const verification = await verifyRegistrationResponse({
-      response: attResp,
-      expectedChallenge: storedChallenge.challenge,
-      expectedOrigin,
-      expectedRPID,
-    });
+    let verification;
+    try {
+      verification = await verifyRegistrationResponse({
+        response: attResp,
+        expectedChallenge: storedChallenge.challenge,
+        expectedOrigin,
+        expectedRPID,
+      });
+    } catch (verifyErr) {
+      return res.status(400).json({
+        success: false,
+        message: verifyErr?.message || "Passkey verification failed.",
+      });
+    }
 
     if (!verification.verified || !verification.registrationInfo) {
       return res.status(400).json({
         success: false,
         message: "Passkey verification failed.",
+      });
+    }
+
+    // Atomically lock and complete the recovery request before writing the replacement passkey
+    const completedRecovery = await WebauthnRecovery.findOneAndUpdate(
+      {
+        _id: recovery._id,
+        status: "cooling_off",
+        cooling_off_until: { $lte: new Date() },
+      },
+      { $set: { status: "completed" } },
+      { new: true }
+    );
+
+    if (!completedRecovery) {
+      return res.status(409).json({
+        success: false,
+        message: "Recovery request has already been processed or cancelled.",
       });
     }
 
@@ -1067,46 +1241,37 @@ export const completeRecoveryHandler = async (req, res) => {
       [];
     const backedUp = !!registrationInfo.credentialBackedUp;
 
-    const user = await User.findById(recovery.user_id);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found.",
-      });
-    }
+    const safeDeviceName =
+      typeof deviceName === "string" && deviceName.trim()
+        ? deviceName.trim().slice(0, 100)
+        : "Recovered Device Passkey";
 
-    // Register the replacement passkey
     await WebauthnCredential.create({
       user_id: user._id,
       credential_id: credentialID,
       public_key: credentialPublicKey,
       sign_count: counter,
       transports,
-      device_name: deviceName || "Recovered Device Passkey",
+      device_name: safeDeviceName,
       backed_up: backedUp,
     });
 
-    // Mark recovery as completed
-    recovery.status = "completed";
-    await recovery.save();
-
-    await WebauthnChallenge.deleteOne({ _id: storedChallenge._id });
-
-    // Mark recovery email as verified
     user.recovery_email_verified_at = new Date();
+    user.isVerified = true;
     await user.save();
 
-    const token = await user.generateToken();
+    const token = user.generateToken();
 
     sendPasskeyAddedEmail({
       to: user.email,
       name: user.name,
-      deviceName: deviceName || "Recovered Device Passkey",
+      deviceName: safeDeviceName,
     }).catch((err) => console.error("Error sending passkey email:", err));
 
     return res.status(200).json({
       success: true,
-      message: "Replacement passkey registered and account successfully recovered!",
+      message:
+        "Replacement passkey registered and account successfully recovered!",
       AuthToken: token,
       user: {
         id: user._id,

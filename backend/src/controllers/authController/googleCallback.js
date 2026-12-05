@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import { google } from "googleapis";
 import User from "../../model/userSchema.js";
 
@@ -7,44 +8,59 @@ import User from "../../model/userSchema.js";
  * issues on Vercel serverless cold starts.
  */
 const googleCallback = async (req, res) => {
-  const { code } = req.body;
+  const { code, state } = req.body || {};
 
-  if (!code) {
+  if (!code || typeof code !== "string") {
     return res
       .status(400)
       .json({ success: false, message: "Authorization code is required." });
   }
 
+  if (!state || typeof state !== "string") {
+    return res
+      .status(400)
+      .json({ success: false, message: "OAuth state parameter is required." });
+  }
+
   try {
-    // ✅ New client per request — safe for serverless
+    const decodedState = jwt.verify(state, process.env.JWT_SECRET_KEY);
+    if (decodedState?.purpose !== "oauth_state") {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid OAuth state." });
+    }
+  } catch {
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid or expired OAuth state." });
+  }
+
+  try {
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET,
       process.env.GOOGLE_CALLBACK_URL
     );
 
-    // 1. Exchange code for tokens
     const { tokens } = await oauth2Client.getToken(code);
     oauth2Client.setCredentials(tokens);
 
-    // 2. Fetch user info from Google
     const oauth2 = google.oauth2({ version: "v2", auth: oauth2Client });
     const { data: googleUser } = await oauth2.userinfo.get();
 
-    const { id: googleId, email, name, picture } = googleUser;
+    const { id: googleId, email, name, picture, verified_email } = googleUser;
 
-    if (!email) {
+    if (!email || verified_email === false) {
       return res.status(400).json({
         success: false,
-        message: "Could not retrieve email from Google. Please try again.",
+        message: "Verified email is required from Google.",
       });
     }
 
-    // 3. Find existing user by email
-    let user = await User.findOne({ email: email.trim().toLowerCase() });
+    const normalizedEmail = email.trim().toLowerCase();
+    let user = await User.findOne({ email: normalizedEmail });
 
     if (user) {
-      // ── Existing user ──
       if (user.status === "blocked") {
         return res.status(403).json({
           success: false,
@@ -52,16 +68,22 @@ const googleCallback = async (req, res) => {
         });
       }
 
-      // Link googleId if they previously registered with email/password
+      let modified = false;
       if (!user.googleId) {
         user.googleId = googleId;
+        modified = true;
+      }
+      if (!user.isVerified) {
+        user.isVerified = true;
+        modified = true;
+      }
+      if (modified) {
         await user.save();
       }
     } else {
-      // ── New user — register via Google ──
       user = new User({
-        name: name || email.split("@")[0],
-        email: email.trim().toLowerCase(),
+        name: name || normalizedEmail.split("@")[0],
+        email: normalizedEmail,
         googleId,
         profilePic: picture || null,
         isVerified: true,
@@ -71,7 +93,6 @@ const googleCallback = async (req, res) => {
       await user.save();
     }
 
-    // 4. Generate JWT and respond
     const authToken = user.generateToken();
     return res.status(200).json({
       success: true,
@@ -91,7 +112,6 @@ const googleCallback = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Google authentication failed. Please try again.",
-      error: error.message,
     });
   }
 };
