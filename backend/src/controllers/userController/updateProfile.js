@@ -1,37 +1,75 @@
 import User from "../../model/userSchema.js";
+import { normalizeEmail } from "../../utility/validation.js";
 
-const updateProfile = async (req, res, next) => {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const updateProfile = async (req, res) => {
   try {
-    const { email, name, phoneNumber, address } = req?.body;
+    const { email, name, phoneNumber, address } = req?.body || {};
     const foundedUser = req?.user;
-    const user = req?.body;
-    const emailExist = await User?.findOne({ email: email });
-    if (
-      emailExist &&
-      emailExist?._id?.toString() !== foundedUser?._id?.toString()
-    ) {
-      return res?.status(400)?.json({ message: "Email already exists" });
+
+    if (email !== undefined) {
+      const normalizedEmail = normalizeEmail(email);
+      if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Please provide a valid email." });
+      }
+
+      if (normalizedEmail !== foundedUser.email) {
+        const emailExist = await User.findOne({ email: normalizedEmail });
+        if (
+          emailExist &&
+          emailExist._id.toString() !== foundedUser._id.toString()
+        ) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Email already exists" });
+        }
+        foundedUser.email = normalizedEmail;
+        foundedUser.isVerified = false;
+      }
     }
-    foundedUser.name = name || foundedUser?.name;
-    foundedUser.email = email || foundedUser?.email;
-    foundedUser.phoneNumber = phoneNumber || foundedUser?.phoneNumber;
-    foundedUser.address = address || foundedUser?.address;
-    await foundedUser?.save();
-    console?.log(foundedUser);
-    res?.json({
-      message: "Hello",
+
+    if (typeof name === "string" && name.trim()) {
+      foundedUser.name = name.trim();
+    }
+
+    if (typeof phoneNumber === "string" || typeof phoneNumber === "number") {
+      const phoneStr = phoneNumber.toString().trim();
+      if (phoneStr) {
+        foundedUser.phoneNumber = phoneStr;
+      }
+    }
+
+    if (typeof address === "string") {
+      foundedUser.address = address.trim();
+    }
+
+    await foundedUser.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully",
       updatedUser: {
-        id: foundedUser?._id,
-        name: foundedUser?.name,
-        email: foundedUser?.email,
-        phoneNumber: foundedUser?.phoneNumber,
-        address: foundedUser?.address,
-        userType: foundedUser?.userType,
+        id: foundedUser._id,
+        name: foundedUser.name,
+        email: foundedUser.email,
+        phoneNumber: foundedUser.phoneNumber,
+        address: foundedUser.address,
+        userType: foundedUser.userType,
       },
     });
   } catch (error) {
-    console?.log("Can't get user Detail", error);
-    return res?.status(500)?.json({ message: "Internal Server Error" });
+    if (error.code === 11000) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email already exists" });
+    }
+    console.error("UpdateProfile Error:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: "Internal Server Error" });
   }
 };
 

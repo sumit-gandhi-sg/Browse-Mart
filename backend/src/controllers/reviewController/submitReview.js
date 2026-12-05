@@ -1,35 +1,61 @@
 import Product from "../../model/productSchema.js";
-const submitReview = async (req, res, next) => {
+import { isValidObjectId } from "../../utility/validation.js";
+
+const submitReview = async (req, res) => {
   try {
-    const { _id, name } = await req.user;
-    const { productId, userId, userName, rating, title, message } = req.body;
-    if (!rating || !title || !message) {
-      return res.status(400).json({ message: "All fields are required" });
+    const { _id, name } = req.user;
+    const { productId, rating, title, message } = req.body || {};
+
+    if (!isValidObjectId(productId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Valid product ID is required" });
     }
+
+    const numericRating = Number(rating);
+    const trimmedTitle = typeof title === "string" ? title.trim() : "";
+    const trimmedMessage = typeof message === "string" ? message.trim() : "";
+
+    if (
+      !Number.isFinite(numericRating) ||
+      numericRating < 1 ||
+      numericRating > 5 ||
+      !trimmedTitle ||
+      !trimmedMessage
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid rating (1-5), title, and review message are required",
+      });
+    }
+
     const review = await Product.updateOne(
-      { _id: productId },
+      { _id: productId, isHide: { $ne: true } },
       {
         $push: {
           review: {
-            rating: Number(rating),
-            title: title,
-            message: message,
+            rating: numericRating,
+            title: trimmedTitle,
+            message: trimmedMessage,
             userId: _id,
             userName: name,
-            // timestamp: new Date()
-            //   .toLocaleDateString("en-GB")
-            //   .replace("///g", "-"),
           },
         },
       }
     );
-    if (!review.modifiedCount) {
-      return res.json({ message: "review not submitted" });
+
+    if (!review.matchedCount) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Product not found" });
     }
-    res.json({ message: "Review submitted successfully" });
+
+    return res
+      .status(200)
+      .json({ success: true, message: "Review submitted successfully" });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Server Error" });
+    console.error("SubmitReview Error:", err);
+    return res.status(500).json({ success: false, message: "Server Error" });
   }
 };
 

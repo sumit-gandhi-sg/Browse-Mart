@@ -32,7 +32,7 @@ const sellerSchema = new mongoose.Schema(
     // shipping_methods: [{ type: String }],
     // shipping_addresses: [{ type: String }],
   },
-  { timeStampes: true }
+  { timestamps: true }
 );
-const SellerUser = mongoose.model("Selleruser", sellerSchema);
+const SellerUser = mongoose.model("SellerUser", sellerSchema, "sellerusers");
 export default SellerUser;

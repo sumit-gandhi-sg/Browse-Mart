@@ -1,10 +1,10 @@
 import Order from "../../model/orderSchema.js";
 import User from "../../model/userSchema.js";
+import { parsePagination } from "../../utility/validation.js";
 
 const getDistinctCustomersBySellerId = async (req, res) => {
   try {
     const sellerId = req?.user?.sellerId;
-    const { page = 1, limit = 10 } = req?.query;
 
     if (!sellerId) {
       return res.status(400).json({
@@ -13,9 +13,12 @@ const getDistinctCustomersBySellerId = async (req, res) => {
       });
     }
 
-    const parsedPage = Number(page) > 0 ? Number(page) : 1;
-    const parsedLimit = Number(limit) > 0 ? Number(limit) : 10;
-    const skip = (parsedPage - 1) * parsedLimit;
+    const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
+      req?.query?.page,
+      req?.query?.limit,
+      10,
+      100
+    );
 
     const groupedCustomersPipeline = [
       { $match: { sellerId } },

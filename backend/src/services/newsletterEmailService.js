@@ -1,4 +1,5 @@
 import sendEmail from "./emailService.js";
+import { escapeHtml } from "../utility/validation.js";
 
 const SERVER_URL = process.env.SERVER_URL || "https://browse-mart-backend.vercel.app";
 
@@ -67,7 +68,7 @@ export const sendWelcomeEmail = async (email, unsubscribeToken) => {
                     <!-- CTA Button -->
                     <tr>
                       <td align="center" style="padding:20px 28px;">
-                        <a href="https://browse-mart.vercel.app"
+                        <a href="https://browsemart.vercel.app"
                            style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#4c1d95);
                                   color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;
                                   padding:14px 36px;border-radius:10px;
@@ -149,7 +150,7 @@ export const sendNewsletterEmail = async (email, unsubscribeToken, subject, body
                     <tr>
                       <td style="background:linear-gradient(135deg,#7c3aed,#4c1d95);
                                  color:#ffffff;padding:22px 28px;font-size:20px;font-weight:700;">
-                        📬 ${subject}
+                        📬 ${escapeHtml(subject)}
                       </td>
                     </tr>
 
@@ -163,7 +164,7 @@ export const sendNewsletterEmail = async (email, unsubscribeToken, subject, body
                     <!-- CTA -->
                     <tr>
                       <td align="center" style="padding:12px 28px 24px 28px;">
-                        <a href="https://browse-mart.vercel.app"
+                        <a href="https://browsemart.vercel.app"
                            style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#4c1d95);
                                   color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;
                                   padding:14px 36px;border-radius:10px;

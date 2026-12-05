@@ -1,3 +1,9 @@
-export { default as orderRoutes } from "./orderRoutes";
-export { default as productRoutes } from "./productRoutes";
-export { default as userRoutes } from "./userRoutes";
+export { default as orderRoutes } from "./orderRoutes.js";
+export { default as productRoutes } from "./productRoutes.js";
+export { default as userRoutes } from "./userRoutes.js";
+export { default as sellerRoutes } from "./sellerRoutes.js";
+export { default as authRoutes } from "./authRoute.js";
+export { default as adminRoutes } from "./adminRoutes.js";
+export { default as categoryRoutes } from "./categoryRoutes.js";
+export { default as newsletterRoutes } from "./newsletterRoutes.js";
+export { default as webauthnRoutes } from "./webauthnRoutes.js";

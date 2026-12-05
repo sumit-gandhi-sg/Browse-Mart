@@ -1,11 +1,11 @@
 import Order from "../../model/orderSchema.js";
 import Product from "../../model/productSchema.js";
 import User from "../../model/userSchema.js";
+import { parsePagination } from "../../utility/validation.js";
 
 const getAllOrdersBySellerId = async (req, res) => {
   try {
     const sellerId = req?.user?.sellerId;
-    const { page = 1, limit = 5 } = req?.query;
 
     if (!sellerId) {
       return res.status(400).json({
@@ -14,15 +14,20 @@ const getAllOrdersBySellerId = async (req, res) => {
       });
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
+      req?.query?.page,
+      req?.query?.limit,
+      5,
+      50
+    );
     const query = { sellerId };
     const totalCount = await Order.countDocuments(query);
-    const totalPages = Math.ceil(totalCount / Number(limit));
+    const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
 
     const orders = await Order.find(query)
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
-      .limit(Number(limit))
+      .limit(parsedLimit)
       .lean();
 
     const formattedOrders = await Promise.all(
@@ -67,7 +72,7 @@ const getAllOrdersBySellerId = async (req, res) => {
         : "No orders found",
       orders: formattedOrders,
       totalOrders: totalCount,
-      page: Number(page),
+      page: parsedPage,
       totalPages,
       startOrderIndex: start,
       endOrderIndex: end,

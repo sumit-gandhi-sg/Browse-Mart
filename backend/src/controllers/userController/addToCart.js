@@ -1,35 +1,50 @@
 import Product from "../../model/productSchema.js";
-const addToCart = async (req, res, next) => {
+import { isValidObjectId } from "../../utility/validation.js";
+
+const addToCart = async (req, res) => {
   try {
-    // const { _id } = req.user;
-    // console.log(_id);
-    // const orders = await Order.find({ userId: _id })
-    //   .populate("userId", "name email") // Populate customer data
-    //   .exec();
-    // console.log(orders);
-    const { productId, quantity } = req.body;
+    const { productId, quantity = 1 } = req.body || {};
     const user = req.user;
-    // console.log(user);
-    // user.cart = [];
-    const product = await Product.findById(productId);
+
+    if (!isValidObjectId(productId)) {
+      return res.status(400).json({ message: "Valid productId is required." });
+    }
+
+    const parsedQuantity = Number(quantity);
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
+      return res
+        .status(400)
+        .json({ message: "Quantity must be a positive integer." });
+    }
+
+    const product = await Product.findOne({
+      _id: productId,
+      isHide: { $ne: true },
+    });
     if (!product) {
       return res.status(404).json({ message: "Product not found." });
     }
+
+    if (typeof product.stock === "number" && product.stock <= 0) {
+      return res.status(400).json({ message: "Product is out of stock." });
+    }
+
     const existingProduct = user.cart.find(
-      (item) => item?.productId?.toString() === productId?.toString()
+      (item) => item?.productId?.toString() === productId.toString()
     );
     if (existingProduct) {
-      existingProduct.quantity += quantity;
+      existingProduct.quantity += parsedQuantity;
     } else {
-      user.cart.push({ productId, quantity });
+      user.cart.push({ productId, quantity: parsedQuantity });
     }
     await user.save();
-    await res
-      ?.status(200)
-      ?.json({ message: "Product Added!", cartCount: user?.cart?.length });
+
+    return res
+      .status(200)
+      .json({ message: "Product Added!", cartCount: user?.cart?.length || 0 });
   } catch (error) {
-    res.status(500).json({ message: "Internal Server Error" });
-    console.log(error);
+    console.error("AddToCart Error:", error);
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 };
 

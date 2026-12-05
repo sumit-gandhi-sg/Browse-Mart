@@ -6,11 +6,18 @@ import User from "../../model/userSchema.js";
  * Body: { currentPassword, newPassword, confirmPassword }
  */
 const changePassword = async (req, res) => {
-  const { currentPassword, newPassword, confirmPassword } = req.body;
-  const userId = req.user._id;
-
   try {
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    const { currentPassword, newPassword, confirmPassword } = req.body || {};
+    const userId = req.user?._id;
+
+    if (
+      typeof currentPassword !== "string" ||
+      !currentPassword ||
+      typeof newPassword !== "string" ||
+      !newPassword ||
+      typeof confirmPassword !== "string" ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "All fields are required.",
@@ -33,14 +40,16 @@ const changePassword = async (req, res) => {
 
     const user = await User.findById(userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found." });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found." });
     }
 
-    // Block Google-only users (no password set) from this route
     if (!user.password || user.hasPassword === false) {
       return res.status(400).json({
         success: false,
-        message: "No password is set on this account. Use 'Set Password' instead.",
+        message:
+          "No password is set on this account. Use 'Set Password' instead.",
       });
     }
 

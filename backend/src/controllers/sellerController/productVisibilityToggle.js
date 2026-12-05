@@ -1,25 +1,51 @@
 import Product from "../../model/productSchema.js";
+import { isValidObjectId } from "../../utility/validation.js";
+
 const productVisibilityToggle = async (req, res) => {
-  const productId = req?.params?.id;
-  const sellerId = req?.user?.sellerId?.toString();
-  const product = await Product.findById(productId);
+  try {
+    const productId = req?.params?.id;
+    const sellerId = req?.user?.sellerId?.toString();
 
-  if (!product) {
-    return res.status(404).json({ message: "Product not found" });
-  }
-  if (product?.sellerId?.toString() !== sellerId) {
-    return res.status(403).json({ message: "Unauthorized access" });
-  }
-  product.isHide = !req?.body?.state;
-  const updatedProduct = await product.save();
+    if (!isValidObjectId(productId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid product ID" });
+    }
 
-  res?.status(200).json({
-    message: "Product visibility toggled successfully",
-    product: {
-      ...updatedProduct._doc,
-      isHide: !updatedProduct.isHide,
-    },
-  });
+    const product = await Product.findById(productId);
+
+    if (!product) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Product not found" });
+    }
+
+    if (product?.sellerId?.toString() !== sellerId) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Unauthorized access" });
+    }
+
+    if (typeof req?.body?.state === "boolean") {
+      product.isHide = !req.body.state;
+    } else {
+      product.isHide = !product.isHide;
+    }
+
+    const updatedProduct = await product.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Product visibility toggled successfully",
+      product: updatedProduct,
+    });
+  } catch (error) {
+    console.error("ProductVisibilityToggle Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to toggle product visibility right now",
+    });
+  }
 };
 
 export default productVisibilityToggle;

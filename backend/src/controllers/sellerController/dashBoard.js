@@ -1,37 +1,54 @@
 import Order from "../../model/orderSchema.js";
 import Product from "../../model/productSchema.js";
-const dashBoard = async (req, res) => {
-  const sellerId = req?.user?.sellerId;
-  // console.log(sellerId);
 
-  // if (req?.user?.userType?.toString()?.toLowerCase() !== "seller") {
-  //   return res
-  //     ?.status(401)
-  //     ?.json({ sucess: false, message: "You don't have seller Account" });
-  // }
-  const totalSales = await Order.aggregate([
-    { $match: { sellerId } }, // Filter orders by seller
-    { $group: { _id: null, total: { $sum: "$grandTotal" } } }, // Sum totalAmount
-  ]);
-  const totalOrder = await Order.countDocuments({ sellerId });
-  const totalCustomer = await Order.distinct("customerId", { sellerId });
-  const totalProducts = await Product.countDocuments({ sellerId });
-  const recentOrders = await Order.find({ sellerId })
-    .sort({ createdAt: -1 })
-    .limit(5)
-    ?.select("orderStatus totalAmount grandTotal orderId customerId")
-    ?.populate("customerId", "email name");
-  //   console?.log(totalOrder, totalProducts, totalCustomer, recentOrders);
-  const topProducts = await Product.find({ sellerId })?.limit(5);
-  res?.status(200)?.json({
-    sucess: true,
-    message: "data fetched sucessfully!",
-    totalOrder,
-    totalProducts,
-    totalCustomer: totalCustomer.length,
-    recentOrders,
-    totalSales,
-    topProducts,
-  });
+const dashBoard = async (req, res) => {
+  try {
+    const sellerId = req?.user?.sellerId;
+
+    const [
+      totalSales,
+      totalOrder,
+      totalCustomer,
+      totalProducts,
+      recentOrders,
+      topProducts,
+    ] = await Promise.all([
+      Order.aggregate([
+        { $match: { sellerId, orderStatus: { $ne: "cancelled" } } },
+        { $group: { _id: null, total: { $sum: "$grandTotal" } } },
+      ]),
+      Order.countDocuments({ sellerId }),
+      Order.distinct("customerId", { sellerId }),
+      Product.countDocuments({ sellerId }),
+      Order.find({ sellerId })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(5)
+        .select("orderStatus grandTotal orderId customerId")
+        .populate("customerId", "email name"),
+      Product.find({ sellerId })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(5)
+        .select("name image sellingPrice mrpPrice price stock"),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      sucess: true,
+      message: "data fetched successfully!",
+      totalOrder,
+      totalProducts,
+      totalCustomer: totalCustomer.length,
+      recentOrders,
+      totalSales,
+      topProducts,
+    });
+  } catch (error) {
+    console.error("Seller Dashboard Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch dashboard details right now",
+    });
+  }
 };
+
 export default dashBoard;

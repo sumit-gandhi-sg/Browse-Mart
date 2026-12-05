@@ -1,14 +1,28 @@
 import Product from "../../model/productSchema.js";
 import Category from "../../model/categorySchema.js";
 import mongoose from "mongoose";
+import {
+  escapeRegex,
+  isValidObjectId,
+  parsePagination,
+} from "../../utility/validation.js";
 
 const getAllProductUsingSellerId = async (req, res) => {
   try {
-    const { filters = {}, page = 1, limit = 10 } = req?.query;
-    const { category, productStockStatus } = filters;
+    const { filters = {}, search = "" } = req?.query || {};
+    const { category, productStockStatus } =
+      typeof filters === "object" && filters !== null ? filters : {};
     const sellerId = req?.user?.sellerId;
-    const skip = (Number(page) - 1) * Number(limit);
+
+    const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
+      req?.query?.page,
+      req?.query?.limit,
+      10,
+      100
+    );
+
     const query = { sellerId };
+
     if (productStockStatus === "in stock") {
       query.stock = { $gt: 20 };
     } else if (productStockStatus === "low stock") {
@@ -16,46 +30,47 @@ const getAllProductUsingSellerId = async (req, res) => {
     } else if (productStockStatus === "out of stock") {
       query.stock = 0;
     }
-    if (category) {
-      if (mongoose.Types.ObjectId.isValid(category)) {
-        query.category = category;
+
+    if (typeof category === "string" && category.trim()) {
+      const trimmedCategory = category.trim();
+      if (isValidObjectId(trimmedCategory)) {
+        query.category = trimmedCategory;
       } else {
         const matchedCategory = await Category.findOne({
-          name: { $regex: category?.toString(), $options: "i" },
+          name: { $regex: escapeRegex(trimmedCategory), $options: "i" },
         }).select("_id");
-        if (matchedCategory) {
-          query.category = matchedCategory._id;
-        } else {
-          query.category = new mongoose.Types.ObjectId();
-        }
+        query.category = matchedCategory
+          ? matchedCategory._id
+          : new mongoose.Types.ObjectId();
       }
     }
+
+    if (typeof search === "string" && search.trim()) {
+      const trimmedSearch = search.trim();
+      const orConditions = [
+        { name: { $regex: escapeRegex(trimmedSearch), $options: "i" } },
+        { description: { $regex: escapeRegex(trimmedSearch), $options: "i" } },
+      ];
+      if (isValidObjectId(trimmedSearch)) {
+        orConditions.push({ _id: trimmedSearch });
+      }
+      query.$or = orConditions;
+    }
+
     const totalCount = await Product.countDocuments(query);
-    const totalPages = Math.ceil(totalCount / Number(limit));
-    const allProduct = await Product?.find(query)
+    const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
+    const allProduct = await Product.find(query)
       .populate("category subCategory")
       .sort({ _id: -1 })
       .skip(skip)
-      .limit(limit)
+      .limit(parsedLimit)
       .select("-review -__v");
+
     const start = totalCount === 0 ? 0 : skip + 1;
     const end = Math.min(skip + allProduct.length, totalCount);
-    // console?.log(allProduct);
 
-    //   const modifiedProducts = allProduct?.map((product) => {
-    //     return {
-    //       id: product?._id,
-    //       name: product?.name,
-    //       price: product?.price,
-    //       image: product?.image?.[0],
-    //       category: product?.category,
-    //       stock: product?.stock > 0,
-    //       mrpPrice: product?.mrpPrice,
-    //       sellingPrice: product?.sellingPrice,
-    //     };
-    //   });
-
-    return res?.status(200)?.json({
+    return res.status(200).json({
+      success: true,
       sucess: true,
       message:
         allProduct.length > 0
@@ -63,13 +78,17 @@ const getAllProductUsingSellerId = async (req, res) => {
           : "No Product found",
       allProduct,
       totalProducts: totalCount,
-      page: Number(page),
+      page: parsedPage,
       totalPages,
       startProductIndex: start,
       endProductIndex: end,
     });
   } catch (error) {
-    console.log(error);
+    console.error("GetAllProductUsingSellerId Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch products right now",
+    });
   }
 };
 

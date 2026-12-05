@@ -1,10 +1,18 @@
 import Product from "../../model/productSchema.js";
 import { deleteImageFromCloudinary } from "../../utility/cloudinary.js";
+import { isValidObjectId } from "../../utility/validation.js";
 
 const deleteProduct = async (req, res) => {
   try {
     const productId = req?.params?.id;
     const sellerId = req?.user?.sellerId?.toString();
+
+    if (!isValidObjectId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
 
     const product = await Product.findById(productId);
 
@@ -22,20 +30,20 @@ const deleteProduct = async (req, res) => {
       });
     }
 
-    // Securely wipe all linked images from Cloudinary buckets to prevent ghost files
-    if (product.image && Array.isArray(product.image)) {
-      const destructionPromises = product.image.map((url) => deleteImageFromCloudinary(url));
-      await Promise.all(destructionPromises);
-    }
-
     await Product.findByIdAndDelete(productId);
+
+    if (Array.isArray(product.image) && product.image.length > 0) {
+      await Promise.allSettled(
+        product.image.map((url) => deleteImageFromCloudinary(url))
+      );
+    }
 
     return res.status(200).json({
       success: true,
       message: "Product deleted successfully",
     });
   } catch (error) {
-    console.log(error);
+    console.error("DeleteProduct Error:", error);
     return res.status(500).json({
       success: false,
       message: "Unable to delete product right now",

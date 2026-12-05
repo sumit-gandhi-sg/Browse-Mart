@@ -1,9 +1,14 @@
 import User from "../../model/userSchema.js";
+import { isValidObjectId } from "../../utility/validation.js";
 
 const updateUserStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status } = req.body || {};
+
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID." });
+    }
 
     if (!["active", "blocked"].includes(status)) {
       return res.status(400).json({ success: false, message: "Invalid status value." });

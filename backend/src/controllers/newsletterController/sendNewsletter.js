@@ -8,12 +8,12 @@ import { sendNewsletterEmail } from "../../services/newsletterEmailService.js";
  */
 const sendNewsletter = async (req, res) => {
   try {
-    const { subject, content } = req.body;
+    const { subject, content } = req.body || {};
 
-    if (!subject || !subject.trim()) {
+    if (typeof subject !== "string" || !subject.trim()) {
       return res.status(400).json({ success: false, message: "Subject is required." });
     }
-    if (!content || !content.trim()) {
+    if (typeof content !== "string" || !content.trim()) {
       return res.status(400).json({ success: false, message: "Newsletter content is required." });
     }
 

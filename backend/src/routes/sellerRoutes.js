@@ -5,6 +5,7 @@ const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
 import userAuthentication from "../middleware/userAuthentication.js";
+import checkUserStatus from "../middleware/checkUserStatus.js";
 import sellerAuthentication from "../middleware/sellerAuthentication.js";
 
 import sellerRegistration from "../controllers/sellerController/sellerRegistration.js";
@@ -16,48 +17,20 @@ import updateProduct from "../controllers/sellerController/updateProduct.js";
 import getAllOrdersBySellerId from "../controllers/sellerController/getAllOrdersBySellerId.js";
 import updateOrderStatus from "../controllers/sellerController/updateOrderStatus.js";
 import getDistinctCustomersBySellerId from "../controllers/sellerController/getDistinctCustomersBySellerId.js";
+import getSellerProductById from "../controllers/sellerController/getSellerProductById.js";
 
-router.route("/register").post(userAuthentication, sellerRegistration);
-router
-  .route("/seller-dashboard")
-  .get(userAuthentication, sellerAuthentication, dashBoard);
-router
-  .route("/get-all-product")
-  .get(userAuthentication, sellerAuthentication, getAllProductUsingSellerId);
-router
-  .route("/orders")
-  .get(userAuthentication, sellerAuthentication, getAllOrdersBySellerId);
-router
-  .route("/customers")
-  .get(
-    userAuthentication,
-    sellerAuthentication,
-    getDistinctCustomersBySellerId,
-  );
-router.patch(
-  "/orders/:id/status",
-  userAuthentication,
-  sellerAuthentication,
-  updateOrderStatus,
-);
-router.patch(
-  "/product/visibilty-toggle/:id",
-  userAuthentication,
-  sellerAuthentication,
-  productVisibilityToggle,
-);
-router.delete(
-  "/product/:id",
-  userAuthentication,
-  sellerAuthentication,
-  deleteProduct,
-);
-router.put(
-  "/product/:id",
-  userAuthentication,
-  sellerAuthentication,
-  upload.array("image"),
-  updateProduct
-);
+router.use(userAuthentication, checkUserStatus);
+
+router.route("/register").post(sellerRegistration);
+router.route("/seller-dashboard").get(sellerAuthentication, dashBoard);
+router.route("/get-all-product").get(sellerAuthentication, getAllProductUsingSellerId);
+router.route("/orders").get(sellerAuthentication, getAllOrdersBySellerId);
+router.route("/customers").get(sellerAuthentication, getDistinctCustomersBySellerId);
+router.patch("/orders/:id/status", sellerAuthentication, updateOrderStatus);
+router.patch("/product/visibilty-toggle/:id", sellerAuthentication, productVisibilityToggle);
+router.patch("/product/visibility-toggle/:id", sellerAuthentication, productVisibilityToggle);
+router.get("/product/:id", sellerAuthentication, getSellerProductById);
+router.delete("/product/:id", sellerAuthentication, deleteProduct);
+router.put("/product/:id", sellerAuthentication, upload.array("image"), updateProduct);
 
 export default router;

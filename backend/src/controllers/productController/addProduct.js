@@ -1,7 +1,12 @@
 import Product from "../../model/productSchema.js";
-import { uploadImageToCloudinary } from "../../utility/cloudinary.js";
+import {
+  uploadImageToCloudinary,
+  deleteImageFromCloudinary,
+} from "../../utility/cloudinary.js";
+import { isValidObjectId } from "../../utility/validation.js";
 
 const addProduct = async (req, res) => {
+  let imageUrls = [];
   try {
     const {
       name,
@@ -12,63 +17,97 @@ const addProduct = async (req, res) => {
       stock,
       brand,
       subCategory,
-    } = req.body;
-    
-    
+    } = req.body || {};
+
     const foundedUser = req.user;
-    if (foundedUser?.userType !== "seller") {
-      return res.status(401).json({
+    if (foundedUser?.userType !== "seller" || !foundedUser?.sellerId) {
+      return res.status(403).json({
         success: false,
-        message: "unauthorized access you don't have seller account",
+        message: "Unauthorized access: you don't have a seller account.",
       });
     }
 
-    // `req.files` will be populated by the multer array middleware
     const files = req.files;
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    const trimmedDesc = typeof description === "string" ? description.trim() : "";
+    const trimmedBrand = typeof brand === "string" ? brand.trim() : "";
+    const parsedMrp = Number(mrpPrice);
+    const parsedSelling = Number(sellingPrice);
+    const parsedStock = Number(stock);
 
     if (
-      !name ||
-      !mrpPrice ||
-      !sellingPrice ||
-      !description ||
-      !category ||
-      !stock ||
-      !brand ||
+      !trimmedName ||
+      !trimmedDesc ||
+      !trimmedBrand ||
+      !isValidObjectId(category) ||
+      mrpPrice === undefined ||
+      mrpPrice === "" ||
+      sellingPrice === undefined ||
+      sellingPrice === "" ||
+      stock === undefined ||
+      stock === "" ||
+      !Number.isFinite(parsedMrp) ||
+      parsedMrp < 0 ||
+      !Number.isFinite(parsedSelling) ||
+      parsedSelling < 0 ||
+      !Number.isFinite(parsedStock) ||
+      parsedStock < 0 ||
       !files ||
       files.length === 0
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please fill all fields and upload at least one image.",
+        message:
+          "Please fill all required fields with valid values and upload at least one image.",
       });
     }
 
-    // Process all incoming memory buffers to Cloudinary securely in parallel
-    const uploadPromises = files.map((file) => uploadImageToCloudinary(file.buffer));
-    const imageUrls = await Promise.all(uploadPromises);
+    const resolvedSubCategory =
+      typeof subCategory === "string" && subCategory.trim()
+        ? subCategory.trim()
+        : undefined;
+
+    if (resolvedSubCategory !== undefined && !isValidObjectId(resolvedSubCategory)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid subCategory ID.",
+      });
+    }
+
+    const uploadPromises = files.map((file) =>
+      uploadImageToCloudinary(file.buffer)
+    );
+    imageUrls = await Promise.all(uploadPromises);
 
     const newProduct = new Product({
-      name: name,
-      mrpPrice: Number(mrpPrice),
-      sellingPrice: Number(sellingPrice),
-      description: description,
+      name: trimmedName,
+      mrpPrice: parsedMrp,
+      sellingPrice: parsedSelling,
+      description: trimmedDesc,
       image: imageUrls,
-      category: category,
-      stock: Number(stock),
-      sellerId: foundedUser?.sellerId,
-      brand: brand,
-      subCategory: subCategory || "",
+      category,
+      stock: parsedStock,
+      inStock: parsedStock > 0,
+      sellerId: foundedUser.sellerId,
+      userID: foundedUser._id,
+      brand: trimmedBrand,
+      ...(resolvedSubCategory ? { subCategory: resolvedSubCategory } : {}),
     });
-    
+
     await newProduct.save();
-    
+
     return res.status(201).json({
       success: true,
-      message: "Data Saved and Uploaded Sucessfully!",
+      message: "Data Saved and Uploaded Successfully!",
     });
   } catch (error) {
+    if (imageUrls.length > 0) {
+      await Promise.allSettled(
+        imageUrls.map((url) => deleteImageFromCloudinary(url))
+      );
+    }
     console.error("Add Product Error:", error);
-    res?.status(500)?.json({
+    return res.status(500).json({
       success: false,
       message: "Error in uploading product, Please try again later.",
     });

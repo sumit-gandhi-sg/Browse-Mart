@@ -2,60 +2,69 @@ import Product from "../../model/productSchema.js";
 import User from "../../model/userSchema.js";
 import Category from "../../model/categorySchema.js";
 import mongoose from "mongoose";
+import {
+  escapeRegex,
+  isValidObjectId,
+  parsePagination,
+} from "../../utility/validation.js";
+
 const getAllProduct = async (req, res) => {
   try {
-    const {
-      activeUserId,
-      searchQuery,
-      searchCategory,
-      page = 1,
-      limit = 24,
-    } = req?.query;
-    const activeUser = activeUserId ? await User.findById(activeUserId) : null;
-    // const isAddedToWislist = await activeUser?.wishlist?.some(
-    //   (item) => item?.productId?.toString() === "670c1ca6dc874450c9d49338"
-    // );
-    // console.log("line 9", isAddedToWislist);
-    const parsedPage = Number(page) > 0 ? Number(page) : 1;
-    const parsedLimit = Number(limit) > 0 ? Number(limit) : 24;
-    const skip = (parsedPage - 1) * parsedLimit;
+    const { activeUserId, searchQuery, searchCategory } = req?.query || {};
+    const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
+      req?.query?.page,
+      req?.query?.limit,
+      24,
+      100
+    );
 
-    const query = {
-      isHide: { $ne: true },
-    };
+    const activeUser = isValidObjectId(activeUserId)
+      ? await User.findById(activeUserId).select("wishlist").lean()
+      : null;
 
-    if (searchQuery) {
-      query.$or = [
-        { name: { $regex: searchQuery?.toString(), $options: "i" } },
-        {
-          description: { $regex: searchQuery?.toString(), $options: "i" },
-        },
-      ];
-    } else if (searchCategory) {
-      if (mongoose.Types.ObjectId.isValid(searchCategory)) {
-        query.$or = [
-          { category: searchCategory },
-          { subCategory: searchCategory },
-        ];
+    const conditions = [{ isHide: { $ne: true } }];
+
+    if (typeof searchQuery === "string" && searchQuery.trim()) {
+      const safeSearch = escapeRegex(searchQuery.trim());
+      conditions.push({
+        $or: [
+          { name: { $regex: safeSearch, $options: "i" } },
+          { description: { $regex: safeSearch, $options: "i" } },
+        ],
+      });
+    }
+
+    if (typeof searchCategory === "string" && searchCategory.trim()) {
+      const trimmedCategory = searchCategory.trim();
+      if (isValidObjectId(trimmedCategory)) {
+        conditions.push({
+          $or: [
+            { category: trimmedCategory },
+            { subCategory: trimmedCategory },
+          ],
+        });
       } else {
-        // Find categories matching the name to get their IDs
+        const safeCategory = escapeRegex(trimmedCategory);
         const matchedCategories = await Category.find({
-          name: { $regex: searchCategory?.toString(), $options: "i" },
+          name: { $regex: safeCategory, $options: "i" },
         }).select("_id");
-        
-        const categoryIds = matchedCategories.map(c => c._id);
-        
+
+        const categoryIds = matchedCategories.map((c) => c._id);
+
         if (categoryIds.length > 0) {
-          query.$or = [
-            { category: { $in: categoryIds } },
-            { subCategory: { $in: categoryIds } },
-          ];
+          conditions.push({
+            $or: [
+              { category: { $in: categoryIds } },
+              { subCategory: { $in: categoryIds } },
+            ],
+          });
         } else {
-          // If no category found by name, ensure no products are returned if that was the only filter
-          query.category = new mongoose.Types.ObjectId(); 
+          conditions.push({ category: new mongoose.Types.ObjectId() });
         }
       }
     }
+
+    const query = conditions.length === 1 ? conditions[0] : { $and: conditions };
 
     const totalCount = await Product.countDocuments(query);
     const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
@@ -66,32 +75,28 @@ const getAllProduct = async (req, res) => {
       .skip(skip)
       .limit(parsedLimit);
 
-    if (products.length === 0)
-      return res?.status(200).json({ message: "Product not found" });
-
-    const modifiedProducts = products?.map((product) => {
+    const modifiedProducts = products.map((product) => {
       let totalStarRating = 0;
-      product?.review?.map((review) => {
-        totalStarRating += review?.rating;
+      const reviewCount = product?.review?.length || 0;
+      product?.review?.forEach((review) => {
+        totalStarRating += review?.rating || 0;
       });
       return {
-        id: product?._id,
-        name: product?.name,
-        price: product?.price,
-        description: product?.description,
-        image: product?.image?.[0],
-        category: product?.category,
-        stock: product?.stock,
-        rating: product?.review?.length
-          ? Number(totalStarRating / product?.review?.length)
-          : 0,
-        ratingNumber: product.review?.length || null,
-        mrpPrice: product?.mrpPrice,
-        sellingPrice: product?.sellingPrice,
-        isAddedToWislist: activeUserId
-          ? activeUser?.wishlist?.some(
-              (item) =>
-                item?.productId?.toString() === product?._id?.toString(),
+        id: product._id,
+        name: product.name,
+        price: product.price,
+        description: product.description,
+        image: product.image?.[0],
+        category: product.category,
+        subCategory: product.subCategory,
+        stock: product.stock,
+        rating: reviewCount > 0 ? Number(totalStarRating / reviewCount) : 0,
+        ratingNumber: reviewCount || null,
+        mrpPrice: product.mrpPrice,
+        sellingPrice: product.sellingPrice,
+        isAddedToWislist: activeUser
+          ? activeUser.wishlist?.some(
+              (item) => item?.productId?.toString() === product._id.toString()
             )
           : false,
       };
@@ -100,8 +105,10 @@ const getAllProduct = async (req, res) => {
     const start = totalCount === 0 ? 0 : skip + 1;
     const end = Math.min(skip + modifiedProducts.length, totalCount);
 
-    return res?.status(200).json({
-      message: "data fetched",
+    return res.status(200).json({
+      message:
+        modifiedProducts.length > 0 ? "data fetched" : "Product not found",
+      success: true,
       sucess: true,
       products: modifiedProducts,
       totalProducts: totalCount,
@@ -111,8 +118,9 @@ const getAllProduct = async (req, res) => {
       endProductIndex: end,
     });
   } catch (error) {
-    res?.status(500).json({ message: "Internal Server Error" });
-    console.error(error);
+    console.error("GetAllProduct Error:", error);
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 };
+
 export default getAllProduct;

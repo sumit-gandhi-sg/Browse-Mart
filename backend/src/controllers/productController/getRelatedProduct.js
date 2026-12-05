@@ -1,46 +1,52 @@
-import mongoose from "mongoose";
 import Product from "../../model/productSchema.js";
-import Category from "../../model/categorySchema.js";
-import Order from "../../model/orderSchema.js";
+import { isValidObjectId } from "../../utility/validation.js";
 
 const getRelatedProduct = async (req, res) => {
   try {
-    const { category, productId } = req?.query;
-    if (!mongoose.Types.ObjectId.isValid(productId)) {
+    const { category, productId } = req?.query || {};
+    if (!isValidObjectId(productId)) {
       return res.status(400).json({ message: "Invalid product ID" });
     }
-    const product = await Product.find({
-      category: category,
-      _id: { $ne: productId },
-      isHide: false,
-    }).populate("category subCategory").limit(5);
 
-    const modifiedProducts = product
-      // ?.filter((product) => !product?.isHide)
-      ?.map((product) => {
-        let totalStarRating = 0;
-        product?.review?.map((review) => {
-          totalStarRating += review?.rating;
-        });
-        return {
-          id: product?._id,
-          name: product?.name,
-          price: product?.price,
-          mrpPrice: product?.mrpPrice,
-          sellingPrice: product?.sellingPrice,
-          description: product?.description,
-          image: product?.image?.[0],
-          category: product?.category,
-          stock: product?.stock,
-          rating: Number(totalStarRating / product?.review?.length),
-        };
+    if (!isValidObjectId(category)) {
+      return res.status(200).json({ message: "data fetched", product: [] });
+    }
+
+    const products = await Product.find({
+      category,
+      _id: { $ne: productId },
+      isHide: { $ne: true },
+    })
+      .populate("category subCategory")
+      .limit(5);
+
+    const modifiedProducts = products.map((product) => {
+      let totalStarRating = 0;
+      const reviewCount = product?.review?.length || 0;
+      product?.review?.forEach((review) => {
+        totalStarRating += review?.rating || 0;
       });
-    return res.json({ message: "data fetched", product: modifiedProducts });
+      return {
+        id: product._id,
+        name: product.name,
+        price: product.price,
+        mrpPrice: product.mrpPrice,
+        sellingPrice: product.sellingPrice,
+        description: product.description,
+        image: product.image?.[0],
+        category: product.category,
+        stock: product.stock,
+        rating: reviewCount > 0 ? Number(totalStarRating / reviewCount) : 0,
+        ratingNumber: reviewCount || null,
+      };
+    });
+
+    return res.status(200).json({ message: "data fetched", product: modifiedProducts });
   } catch (error) {
-    console.error(error?.message);
+    console.error("GetRelatedProduct Error:", error?.message);
     return res
       .status(500)
-      .json({ message: "Internal server error", error: error.message });
+      .json({ message: "Internal server error" });
   }
 };
 

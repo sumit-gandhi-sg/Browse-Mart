@@ -1,8 +1,9 @@
 import sendEmail from "./emailService.js";
+import { escapeHtml } from "../utility/validation.js";
 
 const sendOrderConfirmationEmail = async (email, orderDetail) => {
-  const orderDate = orderDetail?.createdAt
-    ? new Date(orderDetail.createdAt).toLocaleDateString("en-IN", {
+  const orderDate = orderDetail?.createdAt || orderDetail?.orderDate
+    ? new Date(orderDetail.createdAt || orderDetail.orderDate).toLocaleDateString("en-IN", {
         year: "numeric",
         month: "short",
         day: "numeric",
@@ -24,7 +25,7 @@ const sendOrderConfirmationEmail = async (email, orderDetail) => {
       return `
         <tr>
           <td style="padding:10px 0; border-bottom:1px solid #e2e8f0; color:#0f172a; font-size:14px; line-height:1.5;">
-            <strong>${item?.productName || "Product"}</strong><br/>
+            <strong>${escapeHtml(item?.productName || "Product")}</strong><br/>
             <span style="color:#475569;">Qty: ${quantity} x INR ${unitPrice.toFixed(2)}</span>
           </td>
           <td style="padding:10px 0; border-bottom:1px solid #e2e8f0; color:#0f172a; font-size:14px; text-align:right; white-space:nowrap;">
@@ -34,12 +35,24 @@ const sendOrderConfirmationEmail = async (email, orderDetail) => {
     })
     .join("");
 
-  const shippingAddress = Object.values(orderDetail?.shippingAddress || {})
-    .filter(Boolean)
-    .map((item) => item.toString().trim())
+  const rawAddress = orderDetail?.shippingAddress?.toObject
+    ? orderDetail.shippingAddress.toObject()
+    : orderDetail?.shippingAddress || {};
+
+  const shippingAddress = [
+    rawAddress.addressLine1,
+    rawAddress.addressLine2,
+    rawAddress.city,
+    rawAddress.state,
+    rawAddress.pinCode,
+    rawAddress.country,
+  ]
+    .filter((v) => typeof v === "string" && v.trim())
+    .map((v) => escapeHtml(v.trim()))
     .join(", ");
 
-  const previewText = `Your order ${orderDetail?.orderId || ""} is confirmed.`;
+  const safeOrderId = escapeHtml(orderDetail?.orderId || "N/A");
+  const previewText = `Your order ${safeOrderId} is confirmed.`;
   const htmlContent = `
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${previewText}</div>
     <div style="margin:0; padding:0; background-color:#eff6ff; font-family:Segoe UI, Roboto, Helvetica, Arial, sans-serif;">
@@ -63,8 +76,8 @@ const sendOrderConfirmationEmail = async (email, orderDetail) => {
                     </tr>
                     <tr>
                       <td style="padding:20px 24px 8px 24px; color:#0f172a; font-size:15px; line-height:1.7;">
-                        <p style="margin:0 0 10px 0;"><strong>Order ID:</strong> ${orderDetail?.orderId || "N/A"}</p>
-                        <p style="margin:0 0 10px 0;"><strong>Order Date:</strong> ${orderDate}</p>
+                        <p style="margin:0 0 10px 0;"><strong>Order ID:</strong> ${safeOrderId}</p>
+                        <p style="margin:0 0 10px 0;"><strong>Order Date:</strong> ${escapeHtml(orderDate)}</p>
                         <p style="margin:0;"><strong>Estimated Delivery:</strong> 4-7 business days</p>
                       </td>
                     </tr>
@@ -98,7 +111,7 @@ const sendOrderConfirmationEmail = async (email, orderDetail) => {
                     </tr>
                     <tr>
                       <td align="center" style="padding:14px 24px 20px 24px;">
-                        <a href="https://browsemart.vercel.app/order/${orderDetail?.orderId || ""}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; font-size:14px; font-weight:700; border-radius:10px; padding:12px 22px;">
+                        <a href="https://browsemart.vercel.app/order/${encodeURIComponent(orderDetail?.orderId || "")}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; font-size:14px; font-weight:700; border-radius:10px; padding:12px 22px;">
                           Track Your Order
                         </a>
                       </td>
@@ -123,10 +136,10 @@ const sendOrderConfirmationEmail = async (email, orderDetail) => {
     </div>
   `;
 
-  await sendEmail(
+  return await sendEmail(
     email,
-    `Order Confirmation - ${orderDetail?.orderId}`,
-    htmlContent,
+    `Order Confirmation - ${orderDetail?.orderId || ""}`,
+    htmlContent
   );
 };
 

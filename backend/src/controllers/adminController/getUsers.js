@@ -1,40 +1,51 @@
 import User from "../../model/userSchema.js";
+import { escapeRegex, parsePagination } from "../../utility/validation.js";
 
 const getUsers = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(
+      req.query.page,
+      req.query.limit,
+      10,
+      100
+    );
 
     const query = {};
-    
-    // Optional filtering by role (e.g., ?role=consumer | ?role=seller)
-    if (req.query.role) query.userType = req.query.role;
-    
-    // Text search by name or email
-    if (req.query.search) {
+
+    if (
+      typeof req.query.role === "string" &&
+      ["consumer", "seller", "admin"].includes(req.query.role)
+    ) {
+      query.userType = req.query.role;
+    }
+
+    if (typeof req.query.search === "string" && req.query.search.trim()) {
+      const safeSearch = escapeRegex(req.query.search.trim());
       query.$or = [
-        { name: { $regex: req.query.search, $options: "i" } },
-        { email: { $regex: req.query.search, $options: "i" } }
+        { name: { $regex: safeSearch, $options: "i" } },
+        { email: { $regex: safeSearch, $options: "i" } },
       ];
     }
 
     const totalUsers = await User.countDocuments(query);
     const users = await User.find(query)
-      .select("-password -otp -otpExpireAt") // Exclude sensitive fields
+      .select("-password -otp -otpExpireAt")
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       users,
-      totalPages: Math.ceil(totalUsers / limit),
+      totalPages: Math.ceil(totalUsers / limit) || 1,
       currentPage: page,
-      totalUsers
+      totalUsers,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Server error", error: error.message });
+    console.error("GetUsers Error:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: "Server error" });
   }
 };
 

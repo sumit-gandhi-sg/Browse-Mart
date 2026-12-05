@@ -8,11 +8,11 @@ const unsubscribeNewsletter = async (req, res) => {
   try {
     const { token } = req.query;
 
-    if (!token) {
+    if (typeof token !== "string" || !token.trim()) {
       return res.status(400).send(buildHtmlPage("Invalid Link", "The unsubscribe link is missing a token.", false));
     }
 
-    const subscriber = await Newsletter.findOne({ unsubscribeToken: token });
+    const subscriber = await Newsletter.findOne({ unsubscribeToken: token.trim() });
 
     if (!subscriber) {
       return res.status(404).send(buildHtmlPage("Not Found", "No subscriber found for this link. It may have already been used.", false));
@@ -105,7 +105,7 @@ const buildHtmlPage = (title, message, success) => `
     <div class="brand">Browse Mart</div>
     <h1>${title}</h1>
     <p>${message}</p>
-    <a href="https://browse-mart.vercel.app">Return to Browse Mart</a>
+    <a href="https://browsemart.vercel.app">Return to Browse Mart</a>
   </div>
 </body>
 </html>

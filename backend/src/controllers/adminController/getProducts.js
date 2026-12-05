@@ -1,18 +1,22 @@
 import Product from "../../model/productSchema.js";
-import Category from "../../model/categorySchema.js";
 import SellerUser from "../../model/sellerUserSchema.js";
+import { escapeRegex, parsePagination } from "../../utility/validation.js";
 
 const getProducts = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(
+      req.query.page,
+      req.query.limit,
+      10,
+      100
+    );
 
     const query = {};
-    if (req.query.search) {
+    if (typeof req.query.search === "string" && req.query.search.trim()) {
+      const safeSearch = escapeRegex(req.query.search.trim());
       query.$or = [
-        { name: { $regex: req.query.search, $options: "i" } },
-        { description: { $regex: req.query.search, $options: "i" } }
+        { name: { $regex: safeSearch, $options: "i" } },
+        { description: { $regex: safeSearch, $options: "i" } },
       ];
     }
 
@@ -22,21 +26,24 @@ const getProducts = async (req, res) => {
       .populate({
         path: "sellerId",
         model: SellerUser,
-        select: "businessName emailAddress"
+        select: "businessName emailAddress",
       })
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       products,
-      totalPages: Math.ceil(totalProducts / limit),
+      totalPages: Math.ceil(totalProducts / limit) || 1,
       currentPage: page,
-      totalProducts
+      totalProducts,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: "Server error", error: error.message });
+    console.error("Admin GetProducts Error:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: "Server error" });
   }
 };
 

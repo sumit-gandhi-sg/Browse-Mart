@@ -2,15 +2,19 @@ import User from "../../model/userSchema.js";
 
 /**
  * POST /api/user/set-password
- * Allows Google-login users (who have no password) to set one.
- * Requires: userAuthentication middleware (req.user is populated).
+ * Allows passwordless users (Google/Passkey) to set a password.
  */
 const setPassword = async (req, res) => {
-  const { newPassword, confirmPassword } = req.body;
-  const userId = req.user._id;
-
   try {
-    if (!newPassword || !confirmPassword) {
+    const { newPassword, confirmPassword } = req.body || {};
+    const userId = req.user?._id;
+
+    if (
+      typeof newPassword !== "string" ||
+      !newPassword ||
+      typeof confirmPassword !== "string" ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: "Both password fields are required.",
@@ -38,7 +42,14 @@ const setPassword = async (req, res) => {
         .json({ success: false, message: "User not found." });
     }
 
-    // Set the password — the pre('save') bcrypt hook will hash it
+    // Prevent bypassing currentPassword check if user already has a password
+    if (user.password && user.hasPassword !== false) {
+      return res.status(403).json({
+        success: false,
+        message: "A password is already set on this account. Use 'Change Password' instead.",
+      });
+    }
+
     user.password = newPassword;
     user.hasPassword = true;
     await user.save();

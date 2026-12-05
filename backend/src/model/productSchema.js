@@ -41,7 +41,7 @@ const productSchema = new mongoose.Schema(
     // },
     // _id: false,
   },
-  { timeStampes: true }
+  { timestamps: true }
 );
 
 // productSchema.method.generateToken = function () {

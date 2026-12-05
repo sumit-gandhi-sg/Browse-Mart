@@ -1,26 +1,38 @@
+const trimStr = (val) =>
+  typeof val === "string" || typeof val === "number"
+    ? val.toString().trim()
+    : "";
+
 const normalizeAddress = (shippingAddress = {}) => ({
-  addressLine1: shippingAddress?.addressLine1?.trim() || "",
+  addressLine1: trimStr(shippingAddress?.addressLine1),
   addressLine2:
-    shippingAddress?.addressLine2?.trim() ||
-    shippingAddress?.adressLine2?.trim() ||
-    "",
-  state: shippingAddress?.state?.trim() || "",
-  city: shippingAddress?.city?.trim() || "",
-  pinCode: shippingAddress?.pinCode?.trim() || "",
-  country: shippingAddress?.country?.trim() || "",
+    trimStr(shippingAddress?.addressLine2) ||
+    trimStr(shippingAddress?.adressLine2),
+  state: trimStr(shippingAddress?.state),
+  city: trimStr(shippingAddress?.city),
+  pinCode: trimStr(shippingAddress?.pinCode),
+  country: trimStr(shippingAddress?.country),
 });
 
 const isAddressValid = (shippingAddress = {}) =>
-  shippingAddress?.addressLine1 &&
-  shippingAddress?.state &&
-  shippingAddress?.city &&
-  shippingAddress?.pinCode &&
-  shippingAddress?.country;
+  Boolean(
+    shippingAddress?.addressLine1 &&
+      shippingAddress?.state &&
+      shippingAddress?.city &&
+      shippingAddress?.pinCode &&
+      shippingAddress?.country
+  );
 
 const updateShippingAddress = async (req, res) => {
   try {
     const activeUser = req.user;
-    const { shippingAddress } = req.body;
+    const { shippingAddress } = req.body || {};
+
+    if (!shippingAddress || typeof shippingAddress !== "object") {
+      return res
+        .status(400)
+        .json({ message: "Shipping address object is required" });
+    }
 
     const normalizedAddress = normalizeAddress(shippingAddress);
 
@@ -31,7 +43,6 @@ const updateShippingAddress = async (req, res) => {
     }
 
     activeUser.shippingAddress = normalizedAddress;
-
     await activeUser.save();
 
     return res.status(200).json({
@@ -39,7 +50,7 @@ const updateShippingAddress = async (req, res) => {
       shippingAddress: activeUser.shippingAddress,
     });
   } catch (error) {
-    console.log("Failed to update shipping address", error);
+    console.error("Failed to update shipping address", error);
     return res.status(500).json({ message: "Internal Server Error" });
   }
 };

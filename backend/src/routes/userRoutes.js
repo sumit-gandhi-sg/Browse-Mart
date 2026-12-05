@@ -2,6 +2,7 @@ import express from "express";
 const router = express.Router();
 
 import userAuthentication from "../middleware/userAuthentication.js";
+import checkUserStatus from "../middleware/checkUserStatus.js";
 
 import userProfile from "../controllers/userController/userProfile.js";
 import changePassword from "../controllers/userController/changePassword.js";
@@ -13,19 +14,18 @@ import addRemoveItemToWishList from "../controllers/userController/addRemoveItem
 import getAllWishList from "../controllers/userController/getAllWishList.js";
 import updateShippingAddress from "../controllers/userController/updateShippingAddress.js";
 import setPassword from "../controllers/userController/setPassword.js";
-// User routes
-router.route("/profile").post(userAuthentication, userProfile);
-router.route("/change-password").post(userAuthentication, changePassword);
-router.route("/update-profile").post(userAuthentication, updateProfile);
-router
-  .route("/update-shipping-address")
-  .post(userAuthentication, updateShippingAddress);
-router.route("/add-to-cart").post(userAuthentication, addToCart);
-router.route("/get-cart-items").post(userAuthentication, getCartItems);
-router.route("/update-cart").post(userAuthentication, updateCart);
-router
-  .route("/add-to-wishlist")
-  .post(userAuthentication, addRemoveItemToWishList);
-router.route("/get-wishlist").post(userAuthentication, getAllWishList);
-router.route("/set-password").post(userAuthentication, setPassword);
+
+router.use(userAuthentication, checkUserStatus);
+
+router.route("/profile").post(userProfile);
+router.route("/change-password").post(changePassword);
+router.route("/update-profile").post(updateProfile);
+router.route("/update-shipping-address").post(updateShippingAddress);
+router.route("/add-to-cart").post(addToCart);
+router.route("/get-cart-items").post(getCartItems);
+router.route("/update-cart").post(updateCart);
+router.route("/add-to-wishlist").post(addRemoveItemToWishList);
+router.route("/get-wishlist").post(getAllWishList);
+router.route("/set-password").post(setPassword);
+
 export default router;

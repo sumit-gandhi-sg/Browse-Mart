@@ -1,19 +1,21 @@
 import Order from "../../model/orderSchema.js";
 import Product from "../../model/productSchema.js";
+import { parsePagination } from "../../utility/validation.js";
 
-const getAllOrderByUserId = async (req, res, next) => {
+const getAllOrderByUserId = async (req, res) => {
   try {
     const activeUser = req?.user;
-    const { page = 1, limit = 5 } = req?.query;
 
-    // Validate input data
     if (!activeUser) {
       return res.status(400).json({ message: "Invalid user or order data" });
     }
 
-    const parsedPage = Number(page) > 0 ? Number(page) : 1;
-    const parsedLimit = Number(limit) > 0 ? Number(limit) : 5;
-    const skip = (parsedPage - 1) * parsedLimit;
+    const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
+      req?.query?.page,
+      req?.query?.limit,
+      5,
+      50
+    );
 
 
     const query = { customerId: activeUser?._id };
