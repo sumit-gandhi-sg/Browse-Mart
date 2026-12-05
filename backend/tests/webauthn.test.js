@@ -1,3 +1,4 @@
+import "../src/config/nodeCompat.js";
 import assert from "node:assert";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -71,9 +72,11 @@ async function runTests() {
     assert.strictEqual(checkHttpsRequirement(localReq), true);
   });
 
-  test("getRpID dynamically resolves production domains from client Origin header", () => {
+  test("getRpID dynamically resolves allowlisted origins and rejects untrusted origins", () => {
     const origEnv = process.env.RP_ID;
+    const origNodeEnv = process.env.NODE_ENV;
     delete process.env.RP_ID;
+    process.env.NODE_ENV = "development";
     try {
       const prodReq = { headers: { origin: "https://browsemart.vercel.app" } };
       assert.strictEqual(getRpID(prodReq), "browsemart.vercel.app");
@@ -83,14 +86,39 @@ async function runTests() {
 
       const localPortReq = { headers: { origin: "http://localhost:5173" } };
       assert.strictEqual(getRpID(localPortReq), "localhost");
+
+      const evilReq = { headers: { origin: "https://evil-phishing.example.com" } };
+      assert.strictEqual(getRpID(evilReq), "localhost");
     } finally {
-      process.env.RP_ID = origEnv;
+      if (origEnv === undefined) {
+        delete process.env.RP_ID;
+      } else {
+        process.env.RP_ID = origEnv;
+      }
+      if (origNodeEnv === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = origNodeEnv;
+      }
     }
   });
 
-  test("getExpectedOrigin dynamically resolves origin from client headers", () => {
-    const prodReq = { headers: { origin: "https://browsemart.vercel.app" } };
-    assert.strictEqual(getExpectedOrigin(prodReq), "https://browsemart.vercel.app");
+  test("getExpectedOrigin resolves allowlisted origins and blocks untrusted origins", () => {
+    const origExpectedOrigin = process.env.EXPECTED_ORIGIN;
+    delete process.env.EXPECTED_ORIGIN;
+    try {
+      const prodReq = { headers: { origin: "https://browsemart.vercel.app" } };
+      assert.strictEqual(getExpectedOrigin(prodReq), "https://browsemart.vercel.app");
+
+      const evilReq = { headers: { origin: "https://evil-phishing.example.com" } };
+      assert.notStrictEqual(getExpectedOrigin(evilReq), "https://evil-phishing.example.com");
+    } finally {
+      if (origExpectedOrigin === undefined) {
+        delete process.env.EXPECTED_ORIGIN;
+      } else {
+        process.env.EXPECTED_ORIGIN = origExpectedOrigin;
+      }
+    }
   });
 
   // 2. SimpleWebAuthn Registration Options Generation
