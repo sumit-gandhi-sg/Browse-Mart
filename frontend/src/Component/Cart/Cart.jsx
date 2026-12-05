@@ -76,6 +76,11 @@ const Cart = () => {
   const shippingCharges =
     finalTotal > 0 && finalTotal < 1000 ? Math.round(finalTotal * 0.1) : 0;
   const grandTotal = finalTotal + shippingCharges;
+  const hasStockIssue = cartItem?.some(
+    (item) =>
+      typeof item?.stock === "number" &&
+      (item.stock <= 0 || (item?.quantity || 1) > item.stock)
+  );
 
   if (isDataFetching) return <Loader />;
   if (error?.status === 500) return <ServerError />;
@@ -243,12 +248,23 @@ const Cart = () => {
                 </div>
               </div>
 
+              {hasStockIssue ? (
+                <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                  Some items in your cart are out of stock or exceed available stock. Adjust or remove them before checkout.
+                </p>
+              ) : null}
+
               <Button
-                btntext="Proceed to Checkout"
+                btntext={hasStockIssue ? "Resolve Stock Issues" : "Proceed to Checkout"}
                 icon={<FiArrowRight />}
                 iconPosition="right"
+                disabled={hasStockIssue}
                 onClick={() => navigate("/checkout")}
-                className="mt-6 w-full rounded-2xl bg-indigo-600 px-5 py-3 text-white hover:bg-indigo-700"
+                className={`mt-4 w-full rounded-2xl px-5 py-3 text-white ${
+                  hasStockIssue
+                    ? "cursor-not-allowed bg-indigo-400 opacity-60"
+                    : "bg-indigo-600 hover:bg-indigo-700"
+                }`}
               />
 
               <Link

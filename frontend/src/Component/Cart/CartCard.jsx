@@ -19,6 +19,10 @@ const CartCard = ({ product, authToken, setCartItem }) => {
   const isDark = theme === "dark";
   const sellingPrice =
     product?.sellingPrice || product?.price || product?.mrpPrice || 0;
+  const hasStockInfo = typeof product?.stock === "number";
+  const isOutOfStock = hasStockInfo && product.stock <= 0;
+  const exceedsStock = hasStockInfo && product.stock > 0 && (product?.quantity || 1) > product.stock;
+  const isAtMaxStock = hasStockInfo && (product?.quantity || 1) >= product.stock;
 
   const updateCart = async (newQuantity = 0) => {
     try {
@@ -54,11 +58,21 @@ const CartCard = ({ product, authToken, setCartItem }) => {
         );
       }
     } catch (error) {
-      console.log(error);
+      const apiMessage = error?.response?.data?.message;
+      const availableStock = error?.response?.data?.availableStock;
+      if (typeof availableStock === "number") {
+        setCartItem((prev) =>
+          prev.map((item) =>
+            (item?.id || item?._id) === (product?.id || product?._id)
+              ? { ...item, stock: availableStock }
+              : item
+          )
+        );
+      }
       swalWithCustomConfiguration?.fire(
-        "Something went wrong!",
-        "Cant update cart",
-        "error"
+        error?.response?.status === 409 ? "Limited Stock" : "Something went wrong!",
+        apiMessage || "Can't update cart",
+        error?.response?.status === 409 ? "warning" : "error"
       );
     } finally {
       setIsUpdating(false);
@@ -66,13 +80,17 @@ const CartCard = ({ product, authToken, setCartItem }) => {
   };
 
   const handleIncrement = () => {
-    if (isUpdating) return;
+    if (isUpdating || isAtMaxStock) return;
     updateCart((product?.quantity || 1) + 1);
   };
 
   const handleDecrement = () => {
     if (isUpdating) return;
-    updateCart((product?.quantity || 1) - 1);
+    const currentQty = product?.quantity || 1;
+    const nextQty = exceedsStock
+      ? Math.max(0, Math.min(currentQty - 1, product.stock))
+      : currentQty - 1;
+    updateCart(nextQty);
   };
 
   const handleRemoveClicked = () => {
@@ -118,6 +136,19 @@ const CartCard = ({ product, authToken, setCartItem }) => {
                   >
                     {product?.description}
                   </p>
+                  {isOutOfStock ? (
+                    <p className="mt-1.5 text-xs font-semibold text-red-500">
+                      Out of stock — remove this item to proceed to checkout.
+                    </p>
+                  ) : exceedsStock ? (
+                    <p className="mt-1.5 text-xs font-semibold text-amber-500">
+                      Only {product.stock} left in stock — please reduce quantity.
+                    </p>
+                  ) : hasStockInfo && product.stock <= 5 ? (
+                    <p className="mt-1.5 text-xs font-semibold text-amber-500">
+                      Hurry, only {product.stock} left in stock
+                    </p>
+                  ) : null}
                 </div>
                 <Button
                   btntext="Remove"
@@ -173,9 +204,11 @@ const CartCard = ({ product, authToken, setCartItem }) => {
                   </span>
                   <button
                     type="button"
+                    disabled={isUpdating || isAtMaxStock}
+                    title={isAtMaxStock ? "Maximum available stock reached" : "Increase quantity"}
                     className={`rounded-full p-2 transition-all duration-300 ${
                       isDark ? "hover:bg-gray-800" : "hover:bg-gray-100"
-                    } ${isUpdating ? "pointer-events-none opacity-50" : ""}`}
+                    } ${isUpdating || isAtMaxStock ? "pointer-events-none opacity-40" : ""}`}
                     onClick={handleIncrement}
                   >
                     <FaPlus className="text-xs" />

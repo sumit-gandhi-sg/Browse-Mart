@@ -12,6 +12,11 @@ import {
 import resetPassword from "../src/controllers/authController/resetPassword.js";
 import userAuthentication from "../src/middleware/userAuthentication.js";
 import { checkHttpsRequirement } from "../src/config/webauthnConfig.js";
+import submitOrder from "../src/controllers/orderController/submitOrder.js";
+import addToCart from "../src/controllers/userController/addToCart.js";
+import getCartItems from "../src/controllers/userController/getCartItems.js";
+import Product from "../src/model/productSchema.js";
+import Order from "../src/model/orderSchema.js";
 import app from "../src/app.js";
 
 const createMockRes = () => {
@@ -157,5 +162,387 @@ test("checkHttpsRequirement enforces HTTPS in production except localhost", () =
     } else {
       process.env.NODE_ENV = origNodeEnv;
     }
+  }
+});
+
+test("submitOrder handles concurrent last-unit checkout so only one buyer succeeds", async () => {
+  const origFind = Product.find;
+  const origFindOneAndUpdate = Product.findOneAndUpdate;
+  const origFindById = Product.findById;
+  const origOrderFind = Order.find;
+  const origInsertMany = Order.insertMany;
+
+  let stock = 1;
+  const productId = "507f1f77bcf86cd799439011";
+  const sellerId = "507f1f77bcf86cd799439012";
+  const mockProduct = {
+    _id: productId,
+    name: "Limited Sneaker",
+    sellingPrice: 1200,
+    mrpPrice: 1500,
+    sellerId,
+    get stock() {
+      return stock;
+    },
+  };
+
+  Product.find = async () => [mockProduct];
+  Product.findOneAndUpdate = async (filter) => {
+    const requested = filter?.stock?.$gte ?? 1;
+    if (stock >= requested) {
+      stock -= requested;
+      return {
+        ...mockProduct,
+        stock,
+        inStock: stock > 0,
+      };
+    }
+    return null;
+  };
+  Product.findById = () => ({
+    select: async () => ({ stock, name: mockProduct.name }),
+  });
+  Order.find = () => ({
+    select: async () => [],
+  });
+  Order.insertMany = async (docs) =>
+    docs.map((doc, idx) => ({ ...doc, _id: `507f1f77bcf86cd79943909${idx}` }));
+
+  try {
+    const buildReq = (userId, key) => ({
+      user: {
+        _id: userId,
+        name: "Buyer",
+        email: `${userId}@example.com`,
+        phoneNumber: "9999999999",
+        cart: [],
+        order: [],
+        save: async () => {},
+      },
+      body: {
+        checkoutKey: key,
+        cartProduct: [{ id: productId, quantity: 1 }],
+        shippingAddress: {
+          addressLine1: "123 Main St",
+          city: "Mumbai",
+          state: "MH",
+          pinCode: "400001",
+          country: "India",
+        },
+        paymentData: { methodName: "cod" },
+      },
+    });
+
+    const resA = createMockRes();
+    const resB = createMockRes();
+
+    await Promise.all([
+      submitOrder(buildReq("userA", "key-a"), resA),
+      submitOrder(buildReq("userB", "key-b"), resB),
+    ]);
+
+    const statuses = [resA.statusCode, resB.statusCode].sort();
+    assert.deepStrictEqual(statuses, [201, 409]);
+    const failedRes = resA.statusCode === 409 ? resA : resB;
+    assert.strictEqual(failedRes.body?.code, "INSUFFICIENT_STOCK");
+    assert.strictEqual(failedRes.body?.unavailableItems?.[0]?.availableStock, 0);
+    assert.strictEqual(stock, 0);
+  } finally {
+    Product.find = origFind;
+    Product.findOneAndUpdate = origFindOneAndUpdate;
+    Product.findById = origFindById;
+    Order.find = origOrderFind;
+    Order.insertMany = origInsertMany;
+  }
+});
+
+test("submitOrder merges duplicate product lines and rejects before decrementing", async () => {
+  const origFind = Product.find;
+  const origFindOneAndUpdate = Product.findOneAndUpdate;
+
+  const productId = "507f1f77bcf86cd799439021";
+  let updateCalled = false;
+  Product.find = async () => [
+    {
+      _id: productId,
+      name: "Single Unit Item",
+      stock: 1,
+      sellingPrice: 500,
+    },
+  ];
+  Product.findOneAndUpdate = async () => {
+    updateCalled = true;
+    return null;
+  };
+
+  try {
+    const req = {
+      user: {
+        _id: "user1",
+        name: "Buyer",
+        email: "buyer@example.com",
+        cart: [],
+        order: [],
+      },
+      body: {
+        cartProduct: [
+          { id: productId, quantity: 1 },
+          { id: productId, quantity: 1 },
+        ],
+        shippingAddress: {
+          addressLine1: "123 Main St",
+          city: "Mumbai",
+          state: "MH",
+          pinCode: "400001",
+          country: "India",
+        },
+        paymentData: { methodName: "cod" },
+      },
+    };
+    const res = createMockRes();
+    await submitOrder(req, res);
+
+    assert.strictEqual(res.statusCode, 409);
+    assert.strictEqual(res.body?.code, "INSUFFICIENT_STOCK");
+    assert.strictEqual(updateCalled, false);
+  } finally {
+    Product.find = origFind;
+    Product.findOneAndUpdate = origFindOneAndUpdate;
+  }
+});
+
+test("addToCart rejects quantities exceeding available stock with 409", async () => {
+  const origFindOne = Product.findOne;
+  const productId = "507f1f77bcf86cd799439031";
+  Product.findOne = async () => ({
+    _id: productId,
+    name: "Last One",
+    stock: 1,
+  });
+
+  try {
+    const req = {
+      user: {
+        cart: [{ productId, quantity: 1 }],
+        save: async () => {},
+      },
+      body: { productId, quantity: 1 },
+    };
+    const res = createMockRes();
+    await addToCart(req, res);
+    assert.strictEqual(res.statusCode, 409);
+    assert.strictEqual(res.body?.availableStock, 1);
+  } finally {
+    Product.findOne = origFindOne;
+  }
+});
+
+test("submitOrder fromCart rejects mismatched frontend cartProduct with 409 and uses DB price", async () => {
+  const origFind = Product.find;
+  const origFindOneAndUpdate = Product.findOneAndUpdate;
+  const origOrderFind = Order.find;
+  const origInsertMany = Order.insertMany;
+
+  const productId = "507f1f77bcf86cd799439041";
+  const sellerId = "507f1f77bcf86cd799439042";
+  let insertedDocs = [];
+
+  Product.find = async () => [
+    {
+      _id: productId,
+      name: "DB Authority Watch",
+      stock: 5,
+      sellingPrice: 2000,
+      mrpPrice: 2500,
+      sellerId,
+    },
+  ];
+  Product.findOneAndUpdate = async () => ({
+    _id: productId,
+    name: "DB Authority Watch",
+    stock: 3,
+    inStock: true,
+    sellingPrice: 2000,
+    mrpPrice: 2500,
+    sellerId,
+  });
+  Order.find = () => ({ select: async () => [] });
+  Order.insertMany = async (docs) => {
+    insertedDocs = docs;
+    return docs.map((doc, idx) => ({ ...doc, _id: `507f1f77bcf86cd79943908${idx}` }));
+  };
+
+  try {
+    const mismatchReq = {
+      user: {
+        _id: "user1",
+        name: "Buyer",
+        email: "buyer@example.com",
+        cart: [{ productId, quantity: 2 }],
+        order: [],
+        save: async () => {},
+      },
+      body: {
+        fromCart: true,
+        cartProduct: [{ id: productId, quantity: 1, sellingPrice: 1 }],
+        shippingAddress: {
+          addressLine1: "123 Main St",
+          city: "Mumbai",
+          state: "MH",
+          pinCode: "400001",
+          country: "India",
+        },
+        paymentData: { methodName: "cod" },
+      },
+    };
+    const mismatchRes = createMockRes();
+    await submitOrder(mismatchReq, mismatchRes);
+    assert.strictEqual(mismatchRes.statusCode, 409);
+    assert.strictEqual(mismatchRes.body?.code, "CART_UPDATED");
+
+    const validReq = {
+      ...mismatchReq,
+      body: {
+        ...mismatchReq.body,
+        cartProduct: [{ id: productId, quantity: 2, sellingPrice: 1 }],
+      },
+    };
+    const validRes = createMockRes();
+    await submitOrder(validReq, validRes);
+    assert.strictEqual(validRes.statusCode, 201);
+    assert.strictEqual(insertedDocs[0]?.totalSellingPrice, 4000);
+    assert.strictEqual(insertedDocs[0]?.grandTotal, 4000);
+  } finally {
+    Product.find = origFind;
+    Product.findOneAndUpdate = origFindOneAndUpdate;
+    Order.find = origOrderFind;
+    Order.insertMany = origInsertMany;
+  }
+});
+
+test("getCartItems prunes hidden or deleted products from DB cart and returns DB details", async () => {
+  const origFind = Product.find;
+  const visibleId = "507f1f77bcf86cd799439051";
+  const hiddenId = "507f1f77bcf86cd799439052";
+  let saved = false;
+
+  Product.find = async () => [
+    {
+      _id: visibleId,
+      name: "Visible Item",
+      price: 500,
+      sellingPrice: 450,
+      mrpPrice: 600,
+      stock: 4,
+      inStock: true,
+      image: ["img.png"],
+    },
+  ];
+
+  try {
+    const req = {
+      user: {
+        cart: [
+          { productId: visibleId, quantity: 2 },
+          { productId: hiddenId, quantity: 1 },
+        ],
+        save: async () => {
+          saved = true;
+        },
+      },
+    };
+    const res = createMockRes();
+    await getCartItems(req, res);
+
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body?.cartCount, 1);
+    assert.strictEqual(res.body?.cartProduct?.length, 1);
+    assert.strictEqual(res.body?.cartProduct?.[0]?.sellingPrice, 450);
+    assert.strictEqual(req.user.cart.length, 1);
+    assert.strictEqual(saved, true);
+  } finally {
+    Product.find = origFind;
+  }
+});
+
+test("submitOrder rolls back decremented stock and created orders when saving fails", async () => {
+  const origFind = Product.find;
+  const origFindOneAndUpdate = Product.findOneAndUpdate;
+  const origUpdateOne = Product.updateOne;
+  const origOrderFind = Order.find;
+  const origInsertMany = Order.insertMany;
+  const origDeleteMany = Order.deleteMany;
+
+  const productId = "507f1f77bcf86cd799439061";
+  let stockRestored = false;
+  let ordersDeleted = false;
+
+  Product.find = async () => [
+    {
+      _id: productId,
+      name: "Rollback Test Item",
+      stock: 3,
+      sellingPrice: 1000,
+      mrpPrice: 1200,
+    },
+  ];
+  Product.findOneAndUpdate = async () => ({
+    _id: productId,
+    name: "Rollback Test Item",
+    stock: 2,
+    inStock: true,
+    sellingPrice: 1000,
+    mrpPrice: 1200,
+  });
+  Product.updateOne = async () => {
+    stockRestored = true;
+    return { modifiedCount: 1 };
+  };
+  Order.find = () => ({ select: async () => [] });
+  Order.insertMany = async (docs) =>
+    docs.map((doc, idx) => ({ ...doc, _id: `507f1f77bcf86cd79943907${idx}` }));
+  Order.deleteMany = async () => {
+    ordersDeleted = true;
+    return { deletedCount: 1 };
+  };
+
+  try {
+    const req = {
+      user: {
+        _id: "user1",
+        name: "Buyer",
+        email: "buyer@example.com",
+        cart: [{ productId, quantity: 1 }],
+        order: [],
+        save: async () => {
+          throw new Error("Simulated user save failure");
+        },
+      },
+      body: {
+        fromCart: true,
+        cartProduct: [{ id: productId, quantity: 1 }],
+        shippingAddress: {
+          addressLine1: "123 Main St",
+          city: "Mumbai",
+          state: "MH",
+          pinCode: "400001",
+          country: "India",
+        },
+        paymentData: { methodName: "cod" },
+      },
+    };
+    const res = createMockRes();
+    await submitOrder(req, res);
+
+    assert.strictEqual(res.statusCode, 500);
+    assert.strictEqual(stockRestored, true);
+    assert.strictEqual(ordersDeleted, true);
+  } finally {
+    Product.find = origFind;
+    Product.findOneAndUpdate = origFindOneAndUpdate;
+    Product.updateOne = origUpdateOne;
+    Order.find = origOrderFind;
+    Order.insertMany = origInsertMany;
+    Order.deleteMany = origDeleteMany;
   }
 });

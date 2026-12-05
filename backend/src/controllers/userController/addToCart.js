@@ -26,14 +26,26 @@ const addToCart = async (req, res) => {
     }
 
     if (typeof product.stock === "number" && product.stock <= 0) {
-      return res.status(400).json({ message: "Product is out of stock." });
+      return res.status(409).json({
+        message: "Product is out of stock.",
+        availableStock: 0,
+      });
     }
 
     const existingProduct = user.cart.find(
       (item) => item?.productId?.toString() === productId.toString()
     );
+    const nextQuantity = (existingProduct?.quantity || 0) + parsedQuantity;
+
+    if (typeof product.stock === "number" && nextQuantity > product.stock) {
+      return res.status(409).json({
+        message: `Only ${product.stock} unit(s) available in stock.`,
+        availableStock: product.stock,
+      });
+    }
+
     if (existingProduct) {
-      existingProduct.quantity += parsedQuantity;
+      existingProduct.quantity = nextQuantity;
     } else {
       user.cart.push({ productId, quantity: parsedQuantity });
     }

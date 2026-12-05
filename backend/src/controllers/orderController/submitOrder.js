@@ -16,24 +16,43 @@ const VALID_PAYMENT_METHODS = [
 const sanitizeString = (value) =>
   typeof value === "string" ? value.trim() : "";
 
+// Merge duplicate product lines so total quantity per product is validated atomically
+const mergeItemQuantities = (items) => {
+  const merged = new Map();
+  for (const item of items) {
+    const productId = (item?.productId || item?.id || item?._id)?.toString();
+    const quantity = Number(item?.quantity);
+
+    if (!isValidObjectId(productId) || !Number.isInteger(quantity) || quantity < 1) {
+      return null;
+    }
+
+    merged.set(productId, (merged.get(productId) || 0) + quantity);
+  }
+  return merged;
+};
+
 const submitOrder = async (req, res) => {
   const decrementedItems = [];
   const createdOrderIds = [];
 
   const rollbackChanges = async () => {
-    await Promise.allSettled(
-      decrementedItems.map(async ({ productId, quantity }) => {
-        const restored = await Product.findByIdAndUpdate(
-          productId,
-          { $inc: { stock: quantity } },
-          { new: true }
-        );
-        if (restored && restored.stock > 0 && !restored.inStock) {
-          restored.inStock = true;
-          await restored.save();
-        }
-      })
-    );
+    if (decrementedItems.length > 0) {
+      await Promise.allSettled(
+        decrementedItems.map(({ productId, quantity }) =>
+          Product.updateOne({ _id: productId }, [
+            {
+              $set: {
+                stock: { $add: [{ $ifNull: ["$stock", 0] }, quantity] },
+                inStock: {
+                  $gt: [{ $add: [{ $ifNull: ["$stock", 0] }, quantity] }, 0],
+                },
+              },
+            },
+          ])
+        )
+      );
+    }
     if (createdOrderIds.length > 0) {
       await Order.deleteMany({ _id: { $in: createdOrderIds } }).catch(() => {});
     }
@@ -41,13 +60,43 @@ const submitOrder = async (req, res) => {
 
   try {
     const activeUser = req.user;
-    const { cartProduct, shippingAddress, paymentData, fromCart } = req.body || {};
+    const {
+      cartProduct,
+      shippingAddress,
+      paymentData,
+      fromCart,
+      checkoutKey,
+    } = req.body || {};
 
     if (!activeUser) {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
-    if (!Array.isArray(cartProduct) || cartProduct.length === 0) {
+    const cleanCheckoutKey =
+      typeof checkoutKey === "string" && checkoutKey.trim()
+        ? checkoutKey.trim().slice(0, 128)
+        : null;
+
+    if (cleanCheckoutKey) {
+      const existingOrders = await Order.find({
+        customerId: activeUser._id,
+        checkoutKey: cleanCheckoutKey,
+      }).select("orderId");
+
+      if (existingOrders.length > 0) {
+        return res.status(200).json({
+          success: true,
+          message: "Order already submitted.",
+          orderIds: existingOrders.map((o) => o.orderId),
+          cartCount: activeUser.cart?.length || 0,
+          idempotent: true,
+        });
+      }
+    }
+
+    const isCartCheckout = Boolean(fromCart);
+
+    if (!isCartCheckout && (!Array.isArray(cartProduct) || cartProduct.length === 0)) {
       return res
         .status(400)
         .json({ success: false, message: "Cart products are required." });
@@ -100,34 +149,102 @@ const submitOrder = async (req, res) => {
       });
     }
 
-    const { methodName, methodDetail } = paymentData;
+    let sourceItems = cartProduct;
+    let clientQuantities = null;
 
-    // Validate all requested items and atomically decrement stock using authoritative DB pricing
-    const resolvedItems = [];
-    for (const item of cartProduct) {
-      const productId = (item?.productId || item?.id || item?._id)?.toString();
-      const quantity = Number(item?.quantity);
-
-      if (!isValidObjectId(productId) || !Number.isInteger(quantity) || quantity < 1) {
-        await rollbackChanges();
+    if (isCartCheckout) {
+      const dbCart = Array.isArray(activeUser.cart) ? activeUser.cart : [];
+      if (dbCart.length === 0) {
         return res.status(400).json({
           success: false,
-          message: "Invalid product or quantity in order.",
+          message: "Your cart is empty.",
         });
       }
+      sourceItems = dbCart;
 
-      const existingProduct = await Product.findOne({
-        _id: productId,
-        isHide: { $ne: true },
+      if (Array.isArray(cartProduct) && cartProduct.length > 0) {
+        clientQuantities = mergeItemQuantities(cartProduct);
+        if (!clientQuantities) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid product or quantity in order.",
+          });
+        }
+      }
+    }
+
+    const mergedQuantities = mergeItemQuantities(sourceItems);
+    if (!mergedQuantities || mergedQuantities.size === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product or quantity in order.",
       });
+    }
 
-      if (!existingProduct) {
-        await rollbackChanges();
-        return res.status(404).json({
+    const requestedEntries = Array.from(mergedQuantities.entries());
+    const uniqueProductIds = requestedEntries.map(([id]) => id);
+
+    // Single batch read to validate availability & pre-check stock before mutating any inventory
+    const catalogProducts = await Product.find({
+      _id: { $in: uniqueProductIds },
+      isHide: { $ne: true },
+    });
+    const catalogMap = new Map(
+      catalogProducts.map((product) => [product._id.toString(), product])
+    );
+
+    if (catalogMap.size !== uniqueProductIds.length) {
+      return res.status(404).json({
+        success: false,
+        message: "One or more ordered products are unavailable.",
+      });
+    }
+
+    if (clientQuantities) {
+      const isMatchingCart =
+        clientQuantities.size === mergedQuantities.size &&
+        requestedEntries.every(
+          ([id, qty]) => clientQuantities.get(id) === qty
+        );
+      if (!isMatchingCart) {
+        return res.status(409).json({
           success: false,
-          message: "One or more ordered products are unavailable.",
+          code: "CART_UPDATED",
+          message:
+            "Your cart has changed. Please review your updated cart before placing your order.",
         });
       }
+    }
+
+    for (const [productId, quantity] of requestedEntries) {
+      const product = catalogMap.get(productId);
+      const currentStock = typeof product.stock === "number" ? product.stock : 0;
+      if (currentStock < quantity) {
+        return res.status(409).json({
+          success: false,
+          code: "INSUFFICIENT_STOCK",
+          message:
+            currentStock <= 0
+              ? `"${product.name}" is out of stock.`
+              : `Only ${currentStock} unit(s) left for "${product.name}".`,
+          unavailableItems: [
+            {
+              productId,
+              productName: product.name,
+              availableStock: currentStock,
+              requestedQuantity: quantity,
+            },
+          ],
+        });
+      }
+    }
+
+    const { methodName, methodDetail } = paymentData;
+
+    // Atomically claim stock for each item; if another buyer claims the last unit first, roll back cleanly
+    const resolvedItems = [];
+    for (const [productId, quantity] of requestedEntries) {
+      const preloadedProduct = catalogMap.get(productId);
 
       const updatedProduct = await Product.findOneAndUpdate(
         {
@@ -135,24 +252,43 @@ const submitOrder = async (req, res) => {
           isHide: { $ne: true },
           stock: { $gte: quantity },
         },
-        { $inc: { stock: -quantity } },
+        [
+          {
+            $set: {
+              stock: { $subtract: ["$stock", quantity] },
+              inStock: { $gt: [{ $subtract: ["$stock", quantity] }, 0] },
+            },
+          },
+        ],
         { new: true }
       );
 
       if (!updatedProduct) {
         await rollbackChanges();
-        return res.status(400).json({
+        const latest = await Product.findById(productId).select("stock name");
+        const availableStock =
+          typeof latest?.stock === "number" ? Math.max(0, latest.stock) : 0;
+        const productName = latest?.name || preloadedProduct.name;
+
+        return res.status(409).json({
           success: false,
-          message: `Insufficient stock for "${existingProduct.name}".`,
+          code: "INSUFFICIENT_STOCK",
+          message:
+            availableStock <= 0
+              ? `"${productName}" just went out of stock.`
+              : `Only ${availableStock} unit(s) remaining for "${productName}".`,
+          unavailableItems: [
+            {
+              productId,
+              productName,
+              availableStock,
+              requestedQuantity: quantity,
+            },
+          ],
         });
       }
 
       decrementedItems.push({ productId, quantity });
-
-      if (updatedProduct.stock <= 0 && updatedProduct.inStock !== false) {
-        updatedProduct.inStock = false;
-        await updatedProduct.save();
-      }
 
       const authoritativeSelling = Number(
         updatedProduct.sellingPrice ?? updatedProduct.price ?? updatedProduct.mrpPrice ?? 0
@@ -180,10 +316,17 @@ const submitOrder = async (req, res) => {
     }, {});
 
     const orderDate = new Date();
-    const orderIds = [];
-    const savedOrders = [];
+    const sanitizedPaymentDetail =
+      methodDetail && typeof methodDetail === "object"
+        ? {
+            ...(methodDetail.upiId ? { upiId: String(methodDetail.upiId) } : {}),
+            ...(methodDetail.cardNumber
+              ? { last4: String(methodDetail.cardNumber).slice(-4) }
+              : {}),
+          }
+        : {};
 
-    for (const sellerKey of Object.keys(groupedBySeller)) {
+    const ordersToInsert = Object.keys(groupedBySeller).map((sellerKey) => {
       const sellerItems = groupedBySeller[sellerKey];
       const totalMrpPrice = sellerItems.reduce(
         (total, p) => total + p.mrpPrice * p.quantity,
@@ -197,22 +340,15 @@ const submitOrder = async (req, res) => {
       const shippingCharges =
         totalSellingPrice < 1000 ? Math.round(totalSellingPrice * 0.1) : 0;
 
-      const order = new Order({
+      return {
         orderId: generateOrderId(orderDate),
+        ...(cleanCheckoutKey ? { checkoutKey: cleanCheckoutKey } : {}),
         customerId: activeUser._id,
         orderItems: sellerItems.map(({ sellerId: _s, ...orderItem }) => orderItem),
         shippingAddress: normalizedAddress,
         paymentMethod: methodName,
         paymentStatus: "pending",
-        paymentMethodDetail:
-          methodDetail && typeof methodDetail === "object"
-            ? {
-                ...(methodDetail.upiId ? { upiId: String(methodDetail.upiId) } : {}),
-                ...(methodDetail.cardNumber
-                  ? { last4: String(methodDetail.cardNumber).slice(-4) }
-                  : {}),
-              }
-            : {},
+        paymentMethodDetail: sanitizedPaymentDetail,
         orderDate,
         ...(sellerKey !== "no-seller" ? { sellerId: sellerKey } : {}),
         totalMrpPrice,
@@ -220,20 +356,19 @@ const submitOrder = async (req, res) => {
         totalDiscount,
         shippingCharge: shippingCharges,
         grandTotal: totalSellingPrice + shippingCharges,
-      });
+      };
+    });
 
-      await order.save();
-      createdOrderIds.push(order._id);
-      orderIds.push(order.orderId);
-      savedOrders.push(order);
-    }
-
-    if (orderIds.length === 0) {
+    if (ordersToInsert.length === 0) {
       await rollbackChanges();
       return res
         .status(400)
         .json({ success: false, message: "Failed to submit order" });
     }
+
+    const savedOrders = await Order.insertMany(ordersToInsert);
+    savedOrders.forEach((order) => createdOrderIds.push(order._id));
+    const orderIds = savedOrders.map((order) => order.orderId);
 
     const isDefaultSaved = Boolean(shippingAddress.isDefaultShippingAddress);
     if (isDefaultSaved) {

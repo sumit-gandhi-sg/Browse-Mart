@@ -51,6 +51,20 @@ const updateCart = async (req, res) => {
       return res.status(404).json({ message: "Product not found" });
     }
 
+    const availableStock = typeof product.stock === "number" ? product.stock : null;
+    if (availableStock !== null && availableStock <= 0) {
+      return res.status(409).json({
+        message: `"${product.name}" is currently out of stock.`,
+        availableStock: 0,
+      });
+    }
+    if (availableStock !== null && parsedQuantity > availableStock) {
+      return res.status(409).json({
+        message: `Only ${availableStock} unit(s) available for "${product.name}".`,
+        availableStock,
+      });
+    }
+
     item.quantity = parsedQuantity;
     await foundedUser.save();
 
@@ -64,6 +78,8 @@ const updateCart = async (req, res) => {
       sellerId: product.sellerId || product.userID || null,
       sellingPrice: product.sellingPrice ?? null,
       mrpPrice: product.mrpPrice ?? null,
+      stock: availableStock ?? 0,
+      inStock: product.inStock ?? (availableStock !== null ? availableStock > 0 : true),
       quantity: item.quantity,
     };
 
