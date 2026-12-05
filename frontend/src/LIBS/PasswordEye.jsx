@@ -2,18 +2,25 @@ import React, { useState } from "react";
 import { useTheme } from "../Context/themeContext";
 import { FaEyeSlash, FaEye } from "react-icons/fa";
 
-const PasswordEye = ({ password, error }) => {
-  const [isPasswordShow, setIsPasswordShow] = useState(false);
+const PasswordEye = ({ password, error, isShow, onToggle }) => {
+  const [internalShow, setInternalShow] = useState(false);
+  const isPasswordShow = typeof isShow === "boolean" ? isShow : internalShow;
   const passwordToggle = () => {
-    setIsPasswordShow((prev) => !prev);
+    if (typeof onToggle === "function") {
+      onToggle(!isPasswordShow);
+    } else {
+      setInternalShow((prev) => !prev);
+    }
   };
   const { theme } = useTheme();
   return (
-    <div
+    <button
+      type="button"
       onClick={passwordToggle}
-      className={`hover:cursor-pointer absolute  right-3  -translate-y-1/2 ${
+      aria-label={isPasswordShow ? "Hide password" : "Show password"}
+      className={`hover:cursor-pointer absolute right-3 -translate-y-1/2 ${
         password ? "flex items-center justify-center" : "hidden"
-      }  ${error.password ? "top-1/3" : "top-1/2"}`}
+      } ${error?.password ? "top-1/3" : "top-1/2"}`}
     >
       {isPasswordShow ? (
         <FaEyeSlash
@@ -24,7 +31,7 @@ const PasswordEye = ({ password, error }) => {
           className={` ${theme === "dark" ? "text-white" : "text-gray-900"}`}
         />
       )}
-    </div>
+    </button>
   );
 };
 

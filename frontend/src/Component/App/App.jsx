@@ -6,8 +6,7 @@ import { useCart } from "../../Context/cartContext";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
 import { useTheme } from "../../Context/themeContext";
-import { ConsumerRoutes, SellerRoutes } from "../../routes";
-import AdminRoutes from "../../routes/AdminRoutes";
+import { ConsumerRoutes, SellerRoutes, AdminRoutes, ProtectedRoute } from "../../routes";
 
 const AppLayout = lazy(() => import("../AppLayout/AppLayout"));
 const Login = lazy(() => import("../Pages/Login"));
@@ -47,6 +46,21 @@ const ProfileWishlistPage = lazy(() =>
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
+if (typeof String.prototype.toCapitalize !== "function") {
+  Object.defineProperty(String.prototype, "toCapitalize", {
+    value: function () {
+      if (this.length === 0) return "";
+      const words = this.split(" ");
+      for (let i = 0; i < words.length; i++) {
+        words[i] = words[i].charAt(0).toUpperCase() + words[i].slice(1);
+      }
+      return words.join(" ");
+    },
+    configurable: true,
+    writable: true,
+  });
+}
+
 // Global Security Interceptor
 axios.interceptors.response.use(
   (response) => response,
@@ -55,7 +69,9 @@ axios.interceptors.response.use(
       const message = error.response.data?.message || "";
       if (message.includes("suspended")) {
         localStorage.removeItem("AuthToken");
-        window.location.href = `/login?error=${encodeURIComponent(message)}`;
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.href = `/login?error=${encodeURIComponent(message)}`;
+        }
       }
     }
     return Promise.reject(error);
@@ -96,7 +112,11 @@ const router = createBrowserRouter([
       AdminRoutes,
       {
         path: "/profile",
-        element: <Profile1 />,
+        element: (
+          <ProtectedRoute>
+            <Profile1 />
+          </ProtectedRoute>
+        ),
         children: [
           {
             index: true,
@@ -126,7 +146,7 @@ const router = createBrowserRouter([
       },
       {
         path: "*",
-        element: <Navigate to="/" />,
+        element: <Navigate to="/" replace />,
       },
     ],
   },
@@ -150,26 +170,18 @@ const App = () => {
       });
 
       const { data } = response;
-      setUserDetail(data?.userDetail);
-      if (data?.userDetail?.cartCount) {
-        setCartCount(data?.userDetail?.cartCount);
-      }
+      setUserDetail(data?.userDetail || null);
+      setCartCount(data?.userDetail?.cartCount ?? 0);
     } catch (error) {
-      console.log(error?.response?.data?.message);
-      if (error?.response?.data?.message === "Token expired") {
+      console.log(error?.response?.data?.message || error?.message);
+      const status = error?.response?.status;
+      if (status === 401 || status === 403 || status === 404) {
         localStorage.removeItem("AuthToken");
         setAuthToken(null);
+        setCartCount(0);
       }
+      setUserDetail(null);
     }
-  };
-
-  String.prototype.toCapitalize = function () {
-    if (this.length === 0) return "";
-    const words = this.split(" ");
-    for (let i = 0; i < words.length; i++) {
-      words[i] = words[i].charAt(0).toUpperCase() + words[i].slice(1);
-    }
-    return words.join(" ");
   };
 
   useEffect(() => {
@@ -177,6 +189,7 @@ const App = () => {
       getUserDetail();
     } else {
       setUserDetail(null);
+      setCartCount(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authToken]);

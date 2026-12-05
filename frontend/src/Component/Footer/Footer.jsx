@@ -71,13 +71,15 @@ const Footer = ({ userDetail }) => {
         <div>
           <h3 className="text-white text-lg font-semibold">Quick Links</h3>
           <ul className="mt-2 space-y-2 text-sm">
-            <li className="hover:text-white cursor-pointer">
+            <li className="hover:text-white">
+              <Link to={"/products"}>All Products</Link>
+            </li>
+            <li className="hover:text-white">
               <Link to={"/seller-registration"}>Seller Registration</Link>
             </li>
-            <li className="hover:text-white cursor-pointer">About Us</li>
-            <li className="hover:text-white cursor-pointer">Contact</li>
-            <li className="hover:text-white cursor-pointer">FAQs</li>
-            <li className="hover:text-white cursor-pointer">Shipping</li>
+            <li className="hover:text-white">
+              <Link to={"/cart"}>Shopping Cart</Link>
+            </li>
           </ul>
         </div>
 
@@ -85,28 +87,30 @@ const Footer = ({ userDetail }) => {
         <div>
           <h3 className="text-white text-lg font-semibold">Customer Service</h3>
           <ul className="mt-2 space-y-2 text-sm">
-            <li className="hover:text-white cursor-pointer">
-              {" "}
+            <li className="hover:text-white">
               <Link to={"/profile"}>My Account</Link>
             </li>
-            <li className="hover:text-white cursor-pointer">
+            <li className="hover:text-white">
               <Link to={"/orders"}>View Orders</Link>
             </li>
-            <li className="hover:text-white cursor-pointer">Track Order</li>
-            <li className="hover:text-white cursor-pointer">Returns</li>
-            <li className="hover:text-white cursor-pointer">Wishlist</li>
+            <li className="hover:text-white">
+              <Link to={"/profile/wishlist"}>Wishlist</Link>
+            </li>
           </ul>
         </div>
         {userDetail?.userType === "seller" && (
           <div>
             <h3 className="text-white text-lg font-semibold">Seller Service</h3>
             <ul className="mt-2 space-y-2 text-sm">
-              <li className="hover:text-white cursor-pointer">
-                <Link to={"/seller"}>Seller DashBoard</Link>
+              <li className="hover:text-white">
+                <Link to={"/seller"}>Seller Dashboard</Link>
               </li>
-              <li className="hover:text-white cursor-pointer">Track Order</li>
-              <li className="hover:text-white cursor-pointer">Returns</li>
-              <li className="hover:text-white cursor-pointer">Wishlist</li>
+              <li className="hover:text-white">
+                <Link to={"/seller/products"}>Manage Products</Link>
+              </li>
+              <li className="hover:text-white">
+                <Link to={"/seller/orders"}>Manage Orders</Link>
+              </li>
             </ul>
           </div>
         )}

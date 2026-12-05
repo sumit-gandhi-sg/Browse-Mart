@@ -27,7 +27,20 @@ const AddRemoveProductFromWishListButton = ({
     e.preventDefault();
     e.stopPropagation();
 
-    if (!authToken || !userDetail) return;
+    if (!authToken) {
+      customToast(theme).fire({
+        title: "Please log in to save items to your wishlist",
+        icon: "info",
+      });
+      return;
+    }
+    if (!userDetail) {
+      customToast(theme).fire({
+        title: "Loading your account details, please try again",
+        icon: "info",
+      });
+      return;
+    }
     if (isLoading) return;
 
     // Optimistic UI update
@@ -67,7 +80,10 @@ const AddRemoveProductFromWishListButton = ({
     } catch (error) {
       // Revert optimistic update on failure
       setIsSaved((prev) => !prev);
-      console.log("Wishlist toggle error:", error);
+      customToast(theme).fire({
+        title: error?.response?.data?.message || "Failed to update wishlist",
+        icon: "error",
+      });
     } finally {
       setIsLoading(false);
     }

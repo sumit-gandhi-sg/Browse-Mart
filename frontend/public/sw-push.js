@@ -7,7 +7,17 @@ self.addEventListener("push", (event) => {
     url: "/",
   };
 
-  const data = event.data ? event.data.json() : fallback;
+  let data = fallback;
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch {
+      const text = event.data.text?.();
+      if (text) {
+        data = { ...fallback, body: text };
+      }
+    }
+  }
   const title = data.title || fallback.title;
   const options = {
     body: data.body || fallback.body,
@@ -31,12 +41,13 @@ self.addEventListener("notificationclick", (event) => {
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clients) => {
         const existingClient = clients.find((client) =>
-          client.url.includes(self.location.origin),
+          client.url.startsWith(self.location.origin),
         );
 
         if (existingClient) {
-          existingClient.focus();
-          return existingClient.navigate(urlToOpen);
+          return existingClient
+            .focus()
+            .then((focusedClient) => focusedClient?.navigate?.(urlToOpen));
         }
 
         return self.clients.openWindow(urlToOpen);

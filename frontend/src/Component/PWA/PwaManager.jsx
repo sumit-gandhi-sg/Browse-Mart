@@ -15,6 +15,7 @@ const PwaManager = () => {
     "Notification" in window ? Notification.permission : "unsupported",
   );
   const updateServiceWorkerRef = useRef(null);
+  const installMessageTimeoutRef = useRef(null);
 
   useEffect(() => {
     updateServiceWorkerRef.current = registerAppServiceWorker({
@@ -43,8 +44,12 @@ const PwaManager = () => {
       setShowInstallButton(false);
       setStatusMessage("Browse Mart was installed successfully.");
 
+      if (installMessageTimeoutRef.current) {
+        clearTimeout(installMessageTimeoutRef.current);
+      }
+
       // Auto-hide the success message after 3 seconds
-      setTimeout(() => {
+      installMessageTimeoutRef.current = setTimeout(() => {
         setStatusMessage("");
       }, 3000);
     };
@@ -55,6 +60,9 @@ const PwaManager = () => {
     console.log("PWA listeners attached");
 
     return () => {
+      if (installMessageTimeoutRef.current) {
+        clearTimeout(installMessageTimeoutRef.current);
+      }
       window.removeEventListener(
         "beforeinstallprompt",
         handleBeforeInstallPrompt,
@@ -71,9 +79,8 @@ const PwaManager = () => {
 
     if (choice.outcome === "accepted") {
       setShowInstallButton(false);
+      setInstallPrompt(null);
     }
-
-    setInstallPrompt(null);
   };
 
   const handleUpdateClick = () => {

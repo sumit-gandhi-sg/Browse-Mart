@@ -119,9 +119,9 @@ export const initialSellerDetails = {
   emailAddress: "",
   businessAddress: "",
   city: "",
-  State: "",
-  PinCode: "",
-  coutry: "",
+  state: "",
+  pinCode: "",
+  country: "",
   businessType: "",
   websiteUrl: "",
   companyRegistrationNumber: "",
@@ -355,10 +355,24 @@ export const sellerRegistrationInputFields = [
     label: "Social Media Links",
     type: "text",
     placeholder: "Enter social media links (comma-separated)",
-    validationRule: (value) =>
-      value && value.trim() && !/^[\w\s,]+$/.test(value)
-        ? "Enter valid comma-separated links"
-        : null,
+    validationRule: (value) => {
+      if (!value || !value.trim()) return null;
+      const links = value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const isValid = links.every((link) => {
+        try {
+          const parsed = new URL(link);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      });
+      return isValid
+        ? null
+        : "Enter valid comma-separated URLs (starting with http:// or https://)";
+    },
   },
 ];
 
@@ -418,7 +432,7 @@ export const productCategory = [
   },
   {
     id: 4,
-    name: "cateory",
+    name: "category",
     value: "books",
     child: ["fiction", "non-fiction", "children's books", "mystery", "romance"],
   },
@@ -498,19 +512,24 @@ export const productBrands = [
   { id: 14, name: "Zara", value: "zara" },
   { id: 15, name: "Versace", value: "versace" },
   { id: 16, name: "Chanel", value: "chanel" },
-  { id: 17, name: "Gucci", value: "gucci" },
-  { id: 18, name: "Dior", value: "dior" },
-  { id: 19, name: "Prada", value: "prada" },
-  { id: 20, name: "Burberry", value: "burberry" },
-  { id: 21, name: "Boat", value: "boat" },
-  { id: 22, name: "Others", value: "others" },
+  { id: 17, name: "Dior", value: "dior" },
+  { id: 18, name: "Prada", value: "prada" },
+  { id: 19, name: "Burberry", value: "burberry" },
+  { id: 20, name: "Boat", value: "boat" },
+  { id: 21, name: "Others", value: "others" },
 ];
 
 export const formatNumber = (amount, icon = "₹") => {
-  const amountString = amount?.toString();
-  return amount
-    ? icon + amountString?.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-    : amount;
+  if (amount === undefined || amount === null || amount === "") {
+    return amount;
+  }
+  const num = Number(amount);
+  if (Number.isNaN(num)) {
+    return amount;
+  }
+  const [intPart, decPart] = num.toFixed(num % 1 === 0 ? 0 : 2).split(".");
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${icon}${decPart ? `${formattedInt}.${decPart}` : formattedInt}`;
 };
 
 // Generating Dynamic future Years
@@ -729,8 +748,8 @@ export const addressInputField = [
     label: "Address Line 2",
     type: "text",
     placeholder: "Address Line 2",
-    value: "adressLine2",
-    name: "adressLine2",
+    value: "addressLine2",
+    name: "addressLine2",
     id: "addressLine2",
     required: false,
   },
@@ -838,8 +857,9 @@ export const swalCustomConfiguration = (theme) => {
 // };
 
 export const toCapitalizeCase = (str) => {
-  if (!str) return null;
+  if (str === undefined || str === null) return "";
   return str
+    .toString()
     .split(" ")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
@@ -852,30 +872,27 @@ export const checkValidation = (data = {}, requireData) => {
       ? requireData
       : Object.keys(data);
 
-  if (requiredKeys.length < 1) return null;
-  // console.log(Object.entries(data));
-  Object.entries(data).forEach(([key, value]) => {
+  if (requiredKeys.length < 1) return false;
+  requiredKeys.forEach((key) => {
+    const value = data?.[key];
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    const isRequired = requiredKeys.includes(key);
-    if (isRequired) {
-      if (
-        value === undefined ||
-        value === null ||
-        value?.toString()?.trim() === "" ||
-        (Array.isArray(value) && value.length === 0)
-      ) {
-        errors[key] = `${toCapitalizeCase(key)} is required!`;
-        return;
-      }
+    if (
+      value === undefined ||
+      value === null ||
+      value?.toString()?.trim() === "" ||
+      (Array.isArray(value) && value.length === 0)
+    ) {
+      errors[key] = `${toCapitalizeCase(key)} is required!`;
+      return;
+    }
 
-      if (key.toLowerCase() === "email" && typeof value === "string") {
-        if (!emailRegex.test(value)) {
-          errors[key] = `Invalid email format`;
-        }
+    if (key.toLowerCase() === "email" && typeof value === "string") {
+      if (!emailRegex.test(value.trim())) {
+        errors[key] = `Invalid email format`;
       }
-      if (key.toLowerCase() === "password" && value.length < 6) {
-        errors[key] = `Password must be minimun six charactors`;
-      }
+    }
+    if (key.toLowerCase() === "password" && String(value).length < 6) {
+      errors[key] = `Password must be minimum six characters`;
     }
   });
   return Object.keys(errors).length > 0 ? errors : false;

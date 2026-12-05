@@ -15,14 +15,15 @@ const OTPInput = ({
   const [otp, setOtp] = useState(new Array(length).fill(""));
   const inputRefs = useRef([]);
   const { theme } = useTheme();
-  const [timer, setTimer] = useState(60); // 30 seconds
+  const [timer, setTimer] = useState(60);
   const handleChange = (index, value) => {
-    if (isNaN(value)) return;
+    const cleanValue = value.replace(/\s+/g, "");
+    if (!/^\d*$/.test(cleanValue)) return;
     const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
+    newOtp[index] = cleanValue.slice(-1);
     setOtp(newOtp);
 
-    if (value && index < length - 1) {
+    if (cleanValue && index < length - 1) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -31,24 +32,20 @@ const OTPInput = ({
       inputRefs.current[index - 1]?.focus();
     }
   };
-  const [isResendDisabled, setIsResendDisabled] = useState(true);
+  const isResendDisabled = timer > 0;
 
-  // Countdown timer effect
+  // Countdown timer effect (single interval)
   useEffect(() => {
-    if (timer > 0) {
-      const interval = setInterval(() => {
-        setTimer((prev) => prev - 1);
-      }, 1000);
-      return () => clearInterval(interval); // Cleanup on unmount
-    } else {
-      setIsResendDisabled(false); // Enable the resend button
-    }
-  }, [timer]);
+    if (timer <= 0) return;
+    const interval = setInterval(() => {
+      setTimer((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timer > 0]);
 
   const handleResendOTP = () => {
     setOtp(new Array(length).fill("")); // Clear OTP inputs
     setTimer(60); // Reset timer to 60 seconds
-    setIsResendDisabled(true); // Disable resend button
     onResendOTP(); // Call parent's resend function
   };
 
@@ -65,7 +62,10 @@ const OTPInput = ({
       >
         {message}
       </p>
-      <div className="grid grid-cols-6 gap-2 mt-4 w-full">
+      <div
+        className="grid gap-2 mt-4 w-full"
+        style={{ gridTemplateColumns: `repeat(${length}, minmax(0, 1fr))` }}
+      >
         {otp.map((digit, index) => (
           <Input
             key={index}
@@ -116,6 +116,7 @@ const OTPInput = ({
             </p>
           ) : (
             <Button
+              type="button"
               className="text-blue-500 hover:underline"
               btntext="Resend OTP"
               onClick={handleResendOTP}

@@ -13,19 +13,25 @@ const SearchBar = () => {
   const [showDropdown, setShowDropdown] = useState(false);
   const navigate = useNavigate();
   const searchRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Handle search
   const handleSearch = () => {
-    if (searchQuery.trim() === "") return;
+    const trimmed = searchQuery.trim();
+    if (trimmed === "") {
+      inputRef.current?.focus();
+      setShowDropdown(true);
+      return;
+    }
 
     const updatedHistory = [
-      searchQuery,
-      ...searchHistory.filter((term) => term !== searchQuery),
+      trimmed,
+      ...searchHistory.filter((term) => term !== trimmed),
     ];
     setSearchHistory(updatedHistory);
     localStorage.setItem("searchHistory", JSON.stringify(updatedHistory));
 
-    navigate(`/products?q=${encodeURIComponent(searchQuery?.trim())}`);
+    navigate(`/products?q=${encodeURIComponent(trimmed)}`);
     setSearchQuery("");
     setShowDropdown(false); // Hide dropdown after searching
   };
@@ -49,9 +55,14 @@ const SearchBar = () => {
   }, []);
   // Load search history from localStorage on mount
   useEffect(() => {
-    const storedHistory =
-      JSON.parse(localStorage.getItem("searchHistory")) || [];
-    setSearchHistory(storedHistory);
+    try {
+      const raw = localStorage.getItem("searchHistory");
+      const storedHistory = raw ? JSON.parse(raw) : [];
+      setSearchHistory(Array.isArray(storedHistory) ? storedHistory : []);
+    } catch {
+      localStorage.removeItem("searchHistory");
+      setSearchHistory([]);
+    }
   }, []);
 
   return (
@@ -61,6 +72,7 @@ const SearchBar = () => {
     >
       {/* Search Input */}
       <Input
+        ref={inputRef}
         type="text"
         placeholder="Search..."
         onChange={(e) => setSearchQuery(e.target.value)}
@@ -102,6 +114,7 @@ const SearchBar = () => {
               <span
                 className="cursor-pointer w-full p-3"
                 onClick={() => {
+                  setShowDropdown(false);
                   navigate(`/products?q=${encodeURIComponent(term?.trim())}`);
                 }}
               >

@@ -1,10 +1,19 @@
 import React from "react";
 
-const Hamburger = ({ isShow, SetIsShow, className }) => {
+const Hamburger = ({ isShow, SetIsShow, onToggle, className }) => {
+  const handleToggle = () => {
+    if (typeof SetIsShow === "function") {
+      SetIsShow(!isShow);
+    } else if (typeof onToggle === "function") {
+      onToggle(!isShow);
+    }
+  };
   return (
-    <div
+    <button
+      type="button"
+      aria-label="Toggle navigation menu"
       className={` ${className} grid gap-0 tablet:hidden relative`}
-      onClick={() => SetIsShow(!isShow)}
+      onClick={handleToggle}
     >
       <div
         className={`w-full bg-white h-1  transition-all delay-100 rounded-md ${
@@ -21,7 +30,7 @@ const Hamburger = ({ isShow, SetIsShow, className }) => {
           isShow ? "transform rotate-45 origin-right relative top-1 " : ""
         }`}
       ></div>
-    </div>
+    </button>
   );
 };
 

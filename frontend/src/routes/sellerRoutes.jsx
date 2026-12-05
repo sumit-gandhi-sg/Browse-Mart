@@ -38,14 +38,19 @@ const SellerLayout = lazy(() =>
 const SellerRoutes = {
   path: "/seller",
   element: (
-    <ProtectedRoute requiredRole="seller" redirectPath="/seller-registration">
+    <ProtectedRoute
+      requiredRole="seller"
+      redirectPath={(user) =>
+        user?.userType === "consumer" ? "/seller-registration" : "/"
+      }
+    >
       <SellerLayout />
     </ProtectedRoute>
   ),
   children: [
     {
       index: true,
-      element: <Navigate to="dashboard" />,
+      element: <Navigate to="dashboard" replace />,
     },
     {
       path: "dashboard",
@@ -77,7 +82,7 @@ const SellerRoutes = {
     },
     {
       path: "*",
-      element: <Navigate to="dashboard" />,
+      element: <Navigate to="dashboard" replace />,
     },
   ],
 };

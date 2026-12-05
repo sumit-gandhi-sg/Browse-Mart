@@ -47,7 +47,7 @@ const AddToCartButton = ({ userDetail, productId, authToken, className }) => {
       const { status, data } = response;
       if (status === 200) {
         setIsProductAdding(false);
-        setCartCount(() => data?.cartCount);
+        setCartCount(data?.cartCount ?? 0);
         let shouldNavigateToCart = false;
         await swalWithCustomConfiguration.fire({
           title: "Product Added!",
@@ -70,10 +70,14 @@ const AddToCartButton = ({ userDetail, productId, authToken, className }) => {
     } catch (error) {
       console?.log(error);
       if (error?.message === "Network Error") {
-        alert("Please check your Internet Connection");
+        await Swal.fire({
+          title: "Network Error",
+          text: "Please check your internet connection.",
+          icon: "error",
+        });
         return;
       }
-      const { status, data } = error?.response;
+      const { status, data } = error?.response || {};
       const errorMsg = data?.message || "Something went wrong.";
       const errorTitle =
         status === 401

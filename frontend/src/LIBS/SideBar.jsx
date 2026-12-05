@@ -4,7 +4,7 @@ import { MdClose } from "react-icons/md";
 import { RxHamburgerMenu } from "react-icons/rx";
 import { NavLink } from "react-router-dom";
 
-const SideBar = ({ title = "Seller Panel", tabs = [], activeTab, setActiveTab, classNames = {} }) => {
+const SideBar = ({ title = "Seller Panel", tabs = [], setActiveTab, classNames = {} }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { theme } = useTheme();
 

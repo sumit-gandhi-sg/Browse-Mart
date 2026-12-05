@@ -1,7 +1,6 @@
 import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
-import { useUser } from "../Context/userContext";
 
 const AdminLayout = lazy(() => import("../Component/Admin/AdminLayout"));
 const AdminDashboard = lazy(() =>
@@ -20,24 +19,11 @@ const NewsletterManagement = lazy(() =>
   import("../Component/Admin/NewsletterManagement/NewsletterManagement"),
 );
 
-const AdminOnly = ({ children }) => {
-  const { userDetail } = useUser();
-  
-  if (!userDetail) return null; // Wait for load
-  
-  if (userDetail?.userType !== "admin") {
-    return <Navigate to="/" replace />;
-  }
-  return children;
-};
-
 const AdminRoutes = {
   path: "/admin",
   element: (
-    <ProtectedRoute>
-      <AdminOnly>
-        <AdminLayout />
-      </AdminOnly>
+    <ProtectedRoute requiredRole="admin" redirectPath="/">
+      <AdminLayout />
     </ProtectedRoute>
   ),
   children: [
@@ -60,6 +46,10 @@ const AdminRoutes = {
     {
       path: "newsletter",
       element: <NewsletterManagement />,
+    },
+    {
+      path: "*",
+      element: <Navigate to="/admin" replace />,
     },
   ],
 };

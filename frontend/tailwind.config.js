@@ -1,17 +1,17 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./src/**/*.{js,jsx}"],
   theme: {
-    screens: {
-      mobile: "350px",
-      "small-device": "480px",
-      tablet: "770px",
-      laptop: "990px",
-      desktop: "1200px",
-      "large-device": "1920px",
-    },
-
     extend: {
+      screens: {
+        mobile: "350px",
+        "small-device": "480px",
+        tablet: "770px",
+        laptop: "990px",
+        desktop: "1200px",
+        "large-device": "1920px",
+      },
       fontFamily: {
         roboto: ["Roboto", "sans-serif"],
       },

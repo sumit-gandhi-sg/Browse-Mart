@@ -17,7 +17,7 @@
 //   );
 // };
 
-import { useTheme } from "../Context/themeContext";
+
 
 // Button.defaultProps = {
 //   className:
@@ -31,26 +31,28 @@ import { useTheme } from "../Context/themeContext";
 
 const Button = ({
   btntext = "",
+  type = "button",
   className = "bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded",
   disabled = false,
   onClick = () => "",
   loading = false,
-  loaderColor = "",
   icon = null,
   iconPosition = "left",
+  ...rest
 }) => {
-  const { theme } = useTheme();
   return (
     <button
+      type={type}
       className={`${className} border-none transition-all duration-300 font-roboto  `}
-      disabled={disabled}
+      disabled={disabled || loading}
       onClick={onClick}
+      {...rest}
     >
       {loading ? (
         <div className="loader inline-block w-4 h-4 border-2 border-t-2 border-t-white border-blue-400 rounded-full animate-spin"></div>
       ) : (
         <span
-          className={`flex items-center ransition-all duration-300 justify-center gap-2 ${
+          className={`flex items-center transition-all duration-300 justify-center gap-2 ${
             iconPosition === "right" ? "flex-row-reverse" : ""
           }`}
         >

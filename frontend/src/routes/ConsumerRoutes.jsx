@@ -34,32 +34,59 @@ const ConsumerRoutes = [
   },
   {
     path: "/cart",
-    element: <Cart />,
+    element: (
+      <ProtectedRoute>
+        <Cart />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/product/buy/:productId",
-    element: <BuyNow />,
+    element: (
+      <ProtectedRoute>
+        <BuyNow />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/checkout",
-    element: <BuyNow />,
+    element: (
+      <ProtectedRoute>
+        <BuyNow />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/order-success",
-    element: <SuccessPage />,
+    element: (
+      <ProtectedRoute>
+        <SuccessPage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/orders",
-    element: <OrdersContainer />,
+    element: (
+      <ProtectedRoute>
+        <OrdersContainer />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/order/:orderId",
-    element: <OrderPage />,
+    element: (
+      <ProtectedRoute>
+        <OrderPage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: "/seller-registration",
     element: (
-      <ProtectedRoute requiredRole={"consumer"} redirectPath={"/seller"}>
+      <ProtectedRoute
+        requiredRole={"consumer"}
+        redirectPath={(user) => (user?.userType === "seller" ? "/seller" : "/")}
+      >
         <SellerRegistrationPage />
       </ProtectedRoute>
     ),

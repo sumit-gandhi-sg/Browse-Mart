@@ -21,7 +21,7 @@ const Input = forwardRef(
       maxLength,
       onKeyDown,
       onBlur,
-      onSubmit,
+      ...rest
       // Add any other props you need here
     },
     ref
@@ -34,7 +34,7 @@ const Input = forwardRef(
         type={type}
         placeholder={placeholder}
         onChange={onChange || defaultFunction}
-        value={value || ""}
+        {...(type !== "file" ? { value: value ?? "" } : {})}
         name={name}
         id={id}
         className={`${className} outline-none p-2 rounded-md border-2 font-roboto ${
@@ -52,7 +52,7 @@ const Input = forwardRef(
         maxLength={maxLength}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
-        onSubmit={onSubmit || defaultFunction}
+        {...rest}
         ref={ref} // ✅ Now ref is correctly passed
       />
     );

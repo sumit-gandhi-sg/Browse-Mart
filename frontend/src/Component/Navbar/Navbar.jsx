@@ -20,7 +20,7 @@ const Navbar = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const { authToken, setAuthToken } = useAuth();
-  const { cartCount } = useCart();
+  const { cartCount, setCartCount } = useCart();
   const { userDetail, setUserDetail } = useUser();
   const navigate = useNavigate();
   const profileMenuRef = useRef(null);
@@ -46,6 +46,7 @@ const Navbar = () => {
           localStorage.removeItem("AuthToken");
           setAuthToken(null);
           setUserDetail(null);
+          setCartCount(0);
           setShowProfileMenu(false);
           navigate("/");
         }

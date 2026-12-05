@@ -16,8 +16,8 @@ const Select = ({
     theme === "dark"
       ? "bg-gray-700 text-white border-gray-600 focus:border-gray-300"
       : "text-gray-900 bg-gray-100 border-gray-300 focus:border-gray-600";
-  const sortedItemArray = itemArray?.sort((a, b) =>
-    a.value.localeCompare(b.value)
+  const sortedItemArray = [...(itemArray || [])].sort((a, b) =>
+    String(a?.value || "").localeCompare(String(b?.value || ""))
   );
 
   return (

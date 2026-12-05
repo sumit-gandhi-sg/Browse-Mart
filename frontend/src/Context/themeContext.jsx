@@ -13,6 +13,7 @@ const ThemeProvider = ({ children }) => {
   };
   useEffect(() => {
     localStorage.setItem("theme", theme);
+    document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
   return (
     <themeContext.Provider value={{ theme, toggleTheme }}>

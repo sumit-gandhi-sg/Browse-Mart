@@ -54,23 +54,14 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           importScripts: ["sw-push.js"],
           navigateFallback: "/index.html",
+          navigateFallbackDenylist: [/^\/api\//],
           globPatterns: [
             "**/*.{html,js,css,png,jpg,jpeg,svg,gif,ico,webp,woff2}",
           ],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
-              handler: "StaleWhileRevalidate",
-              options: {
-                cacheName: "api-cache",
-                expiration: {
-                  maxEntries: 80,
-                  maxAgeSeconds: 60 * 60,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
+              handler: "NetworkOnly",
             },
             {
               urlPattern: ({ request }) => request.destination === "image",
