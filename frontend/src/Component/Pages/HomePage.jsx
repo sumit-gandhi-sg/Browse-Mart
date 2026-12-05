@@ -24,9 +24,13 @@ const HomePage = () => {
   const featuredCategories = dynamicCategories.slice(0, 6);
 
   useEffect(() => {
-    setRecentlyViewedProduct(
-      JSON.parse(localStorage?.getItem("recentlyViewed")) || []
-    );
+    try {
+      const parsed = JSON.parse(localStorage?.getItem("recentlyViewed") || "[]");
+      setRecentlyViewedProduct(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      localStorage?.removeItem("recentlyViewed");
+      setRecentlyViewedProduct([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -216,13 +220,9 @@ const HomePage = () => {
 
             <div className="mt-6 grid grid-cols-1 gap-4 mobile:grid-cols-2 small-device:grid-cols-3 tablet:grid-cols-4 laptop:grid-cols-4 desktop:grid-cols-6">
               {recentlyViewedProduct.map((item) => (
-                <Link
-                  to={`/product/${item?.id || item?._id}`}
-                  className="h-full w-full"
-                  key={item?.id || item?._id}
-                >
+                <div className="h-full w-full" key={item?.id || item?._id}>
                   <ProductCard product={item} />
-                </Link>
+                </div>
               ))}
             </div>
           </section>

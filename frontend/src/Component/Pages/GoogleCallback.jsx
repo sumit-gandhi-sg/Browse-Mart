@@ -6,9 +6,9 @@ import { useTheme } from "../../Context/themeContext";
 
 /**
  * GoogleCallback Page
- * This page lives at /auth/google/callback.
- * Google redirects here with ?code=XXXX after the user approves.
- * We forward the code to the backend, receive a JWT, and log the user in.
+ * This page lives at /oauth/callback.
+ * Google redirects here with ?code=XXXX&state=YYYY after the user approves.
+ * We forward the code and signed state to the backend, receive a JWT, and log the user in.
  */
 const GoogleCallback = () => {
   const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -23,10 +23,11 @@ const GoogleCallback = () => {
     hasCalled.current = true;
 
     const code = searchParams.get("code");
+    const state = searchParams.get("state");
     const error = searchParams.get("error");
 
     // User denied access on Google's screen
-    if (error || !code) {
+    if (error || !code || !state) {
       localStorage.removeItem("AuthToken");
       setAuthToken(null);
       navigate("/login?error=google_cancelled");
@@ -35,7 +36,7 @@ const GoogleCallback = () => {
 
     // Exchange the code for a JWT from our backend
     axios
-      .post(`${SERVER_URL}/api/auth/google/callback`, { code })
+      .post(`${SERVER_URL}/api/auth/google/callback`, { code, state })
       .then((response) => {
         if (response.status === 200 && response.data?.AuthToken) {
           localStorage.setItem("AuthToken", response.data.AuthToken);

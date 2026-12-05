@@ -17,9 +17,14 @@ const PasskeyCancelRecoveryPage = () => {
 
   useEffect(() => {
     const cancelRecovery = async () => {
-      if (!cancelToken) return;
+      if (!cancelToken) {
+        setSuccess(false);
+        setMessage("Missing recovery cancellation token.");
+        setIsLoading(false);
+        return;
+      }
       try {
-        const { data } = await axios.get(
+        const { data } = await axios.post(
           `${SERVER_URL}/api/webauthn/recovery/cancel/${cancelToken}`
         );
         if (data?.success) {
@@ -76,7 +81,11 @@ const PasskeyCancelRecoveryPage = () => {
                   : "border-slate-200 bg-slate-50 text-slate-600"
               }`}
             >
-              <p className="font-semibold text-slate-300 dark:text-slate-200">
+              <p
+                className={`font-semibold ${
+                  theme === "dark" ? "text-slate-200" : "text-slate-800"
+                }`}
+              >
                 Account Status: Protected
               </p>
               <p className="mt-1">

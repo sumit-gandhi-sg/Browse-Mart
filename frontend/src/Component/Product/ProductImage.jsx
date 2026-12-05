@@ -1,11 +1,19 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTheme } from "../../Context/themeContext";
 
 const ProductImage = ({ productData }) => {
   const [imageIndex, setImageIndex] = useState(0);
   const { theme } = useTheme();
 
+  useEffect(() => {
+    setImageIndex(0);
+  }, [productData?._id, productData?.id]);
+
   const isDark = theme === "dark";
+  const activeImage =
+    productData?.image?.[imageIndex] ||
+    productData?.image?.[0] ||
+    "/icons/icon-192x192.png";
 
   return (
     <div className="img-container flex gap-3 m-4 p-4 w-1/3 mobile:w-full tablet:w-1/2 mobile:m-0 mobile:flex-col-reverse mobile:items-center small-device:flex-row tablet:flex-row">
@@ -50,7 +58,7 @@ const ProductImage = ({ productData }) => {
         group
       `}>
         <img
-          src={productData?.image?.[imageIndex]}
+          src={activeImage}
           className="w-full h-full object-cover object-top aspect-square max-h-[480px] transition-transform duration-500 ease-out group-hover:scale-110"
           alt={productData?.name}
         />

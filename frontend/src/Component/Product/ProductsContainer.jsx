@@ -16,10 +16,7 @@ const ProductsContainer = () => {
   const { theme } = useTheme();
   const { authToken } = useAuth();
   const { userDetail } = useUser();
-  const [allProduct, SetAllProduct] = useState();
-  const [allCategories, SetAllCategories] = useState();
   const [filteredProduct, SetFilteredProduct] = useState();
-  const [filteredCategory, SetFilteredCategory] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [productCount, setProductCount] = useState(0);
@@ -40,29 +37,9 @@ const ProductsContainer = () => {
     ?.get("category")
     ?.toString()
     ?.trim();
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    // const formElement = Array.from(e.target.elements).slice(0, -1);
-    // console.log(formElement);
-    // formElement.map((element, index) => {
-    //   console.log(element.checked);
-    //   console.log(element.value);
-    //   if (element.checked) {
-    //     SetFilteredProduct(
-    //       allProduct?.filter((item) => item.category.includes(element.value))
-    //     );
-    //   }
-    // });
-    let filter = [];
-    filteredCategory.forEach((category) => {
-      const products = allProduct?.filter((item) =>
-        item.category?.name?.includes(category),
-      );
-      filter = [...filter, ...products];
-    });
-    SetFilteredProduct(filter);
-  };
   const getAllProduct = () => {
+    setError({});
+    setIsDataFetched(false);
     axios
       .get(`${SERVER_URL}/api/product/get-all-products`, {
         params: {
@@ -75,8 +52,7 @@ const ProductsContainer = () => {
       .then((response) => {
         const { data, status } = response;
         if (status === 200) {
-          SetAllProduct(data?.products);
-          SetFilteredProduct(data?.products);
+          SetFilteredProduct(data?.products || []);
           setTotalPages(data?.totalPages || 1);
           setProductCount(data?.totalProducts || 0);
           setProductRange({
@@ -85,8 +61,11 @@ const ProductsContainer = () => {
           });
         }
       })
-      .catch((error) => {
-        const { message = "" } = error || error?.response?.data?.message;
+      .catch((err) => {
+        const message =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Something went wrong";
 
         setError({ errorMessage: message });
       })
@@ -103,27 +82,8 @@ const ProductsContainer = () => {
   //   }
   // };
 
-  const handleChange = (e) => {
-    if (e.target.checked) {
-      SetFilteredCategory((previous) => [...previous, e.target.value]);
-    }
-    // e.target.checked
-    //   ? SetFilteredProduct(
-    //       allProduct?.filter((item) => item.category?.name?.includes(e.target.value))
-    //     )
-  };
-
   useEffect(() => {
-    // axios
-    //   .get(API_URL + "products")
-    //   .then((response) => {
-    //     SetAllProduct(response.data);
-    //     SetFilteredProduct(response.data);
-    //     setIsDataFetch(true);
-    //   })
-    //   .catch((error) => console.log(error));
     getAllProduct();
-    // getAllCategory();
   }, [userDetail?.id, searchQuery, searchCategory, currentPage]);
 
   useEffect(() => {
@@ -137,7 +97,7 @@ const ProductsContainer = () => {
     return <ServerError />;
   }
 
-  if (isDataFetched && !filteredProduct?.length > 0 && !error.errorMessage)
+  if (isDataFetched && (!filteredProduct || filteredProduct.length === 0) && !error.errorMessage)
     return (
       <div
         className={` w-full h-screen flex justify-center items-center ${
@@ -207,7 +167,7 @@ const ProductsContainer = () => {
 
         <div className="right-section grid grid-cols-1 place-items-center mobile:grid-cols-2 small-device:grid-cols-3 tablet:grid-cols-4 laptop:grid-cols-4 desktop:grid-cols-6 large-device:grid-cols-6 w-10/12 justify-around flex-wrap gap-3 mobile:w-full laptop:w-full">
           {filteredProduct &&
-            filteredProduct.map((product, index) => {
+            filteredProduct.map((product) => {
               return (
                 <div
                   className="w-full h-full"

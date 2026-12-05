@@ -24,6 +24,7 @@ const Cart = () => {
 
   const getCartItem = async () => {
     try {
+      setError(null);
       setIsDataFetching(true);
       const response = await axios.post(
         `${SERVER_URL}/api/user/get-cart-items`,
@@ -34,6 +35,7 @@ const Cart = () => {
     } catch (requestError) {
       const { data, status } = requestError?.response || {};
       if (status === 404) {
+        setCartItem([]);
         setError({ message: data?.message, status });
       } else {
         setError({ error: "Internal Server Error", status: 500 });
@@ -70,6 +72,10 @@ const Cart = () => {
   const finalTotal = cartItem?.reduce((total, product) => {
     return total + (product?.sellingPrice || product?.price || 0) * (product?.quantity || 0);
   }, 0);
+
+  const shippingCharges =
+    finalTotal > 0 && finalTotal < 1000 ? Math.round(finalTotal * 0.1) : 0;
+  const grandTotal = finalTotal + shippingCharges;
 
   if (isDataFetching) return <Loader />;
   if (error?.status === 500) return <ServerError />;
@@ -151,7 +157,7 @@ const Cart = () => {
                 <p className={`text-xs uppercase tracking-[0.18em] ${isDark ? "text-gray-400" : "text-gray-500"}`}>
                   Payable
                 </p>
-                <p className="mt-2 text-2xl font-bold">{formatNumber(finalTotal || 0)}</p>
+                <p className="mt-2 text-2xl font-bold">{formatNumber(grandTotal || 0)}</p>
               </div>
             </div>
           </div>
@@ -220,27 +226,30 @@ const Cart = () => {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className={isDark ? "text-gray-400" : "text-gray-500"}>Delivery</span>
-                  <span className="font-semibold text-emerald-500">Free</span>
+                  <span className={`font-semibold ${shippingCharges === 0 ? "text-emerald-500" : ""}`}>
+                    {shippingCharges > 0 ? formatNumber(shippingCharges) : "Free"}
+                  </span>
                 </div>
                 <div className={`border-t pt-4 ${isDark ? "border-gray-800" : "border-gray-200"}`}>
                   <div className="flex items-center justify-between">
                     <span className="text-base font-semibold">Total</span>
-                    <span className="text-2xl font-bold">{formatNumber(finalTotal || 0)}</span>
+                    <span className="text-2xl font-bold">{formatNumber(grandTotal || 0)}</span>
                   </div>
                   <p className={`mt-2 text-xs ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-                    Taxes included. No extra shipping charges on this order.
+                    {shippingCharges > 0
+                      ? "Free shipping on orders ₹1,000 and above."
+                      : "Taxes included. Free shipping unlocked on this order."}
                   </p>
                 </div>
               </div>
 
-              <Link to="/checkout" className="mt-6 block">
-                <Button
-                  btntext="Proceed to Checkout"
-                  icon={<FiArrowRight />}
-                  iconPosition="right"
-                  className="w-full rounded-2xl bg-indigo-600 px-5 py-3 text-white hover:bg-indigo-700"
-                />
-              </Link>
+              <Button
+                btntext="Proceed to Checkout"
+                icon={<FiArrowRight />}
+                iconPosition="right"
+                onClick={() => navigate("/checkout")}
+                className="mt-6 w-full rounded-2xl bg-indigo-600 px-5 py-3 text-white hover:bg-indigo-700"
+              />
 
               <Link
                 to="/products"

@@ -84,7 +84,7 @@ const Profile = () => {
         setIsEditing(false);
       })
       .catch((error) => {
-        const { data, status } = error?.response;
+        const { data, status } = error?.response || {};
         swalWithCustomConfiguration?.fire(
           `Oops! Error ${status}`,
           data?.message,

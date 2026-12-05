@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../../Context/authContext";
 import { useTheme } from "../../../Context/themeContext";
@@ -122,18 +122,31 @@ const CategoryManagement = () => {
     });
   };
 
-  // Build a display list mapping parent -> child
+  // Build a display list mapping parent -> child, preserving any orphaned categories
   const displayList = [];
+  const addedIds = new Set();
   categories?.forEach(cat => {
     if (cat.parentCategory === null) {
       displayList.push({ ...cat, type: 'main' });
-      // Find its children
+      addedIds.add(cat._id);
       const children = categories.filter(sub => sub.parentCategory?._id === cat._id || sub.parentCategory === cat._id);
       children.forEach(child => {
         displayList.push({ ...child, type: 'sub', parentName: cat.name });
+        addedIds.add(child._id);
       });
     }
   });
+  categories?.forEach(cat => {
+    if (!addedIds.has(cat._id)) {
+      displayList.push({ ...cat, type: cat.parentCategory ? 'sub' : 'main', parentName: cat.parentCategory?.name || "Unknown" });
+    }
+  });
+
+  const editingHasChildren =
+    editMode &&
+    categories?.some(
+      (c) => (c.parentCategory?._id || c.parentCategory) === formData._id
+    );
 
   const filteredList = displayList.filter(cat => 
     cat.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -160,7 +173,8 @@ const CategoryManagement = () => {
               }`}
             />
           </div>
-          <button 
+          <button
+            type="button"
             onClick={() => handleOpenModal()}
             className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl font-bold transition-transform hover:-translate-y-0.5"
           >
@@ -205,10 +219,10 @@ const CategoryManagement = () => {
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex justify-end gap-2">
-                       <button onClick={() => handleOpenModal(cat)} className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors">
+                       <button type="button" onClick={() => handleOpenModal(cat)} className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors">
                          <MdEdit className="text-xl" />
                        </button>
-                       <button onClick={() => handleDelete(cat._id)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                       <button type="button" onClick={() => handleDelete(cat._id)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
                          <MdDelete className="text-xl" />
                        </button>
                     </div>
@@ -243,8 +257,8 @@ const CategoryManagement = () => {
                       name="parentCategory"
                       value={formData.parentCategory}
                       onChange={handleChange}
-                      disabled={editMode && formData.parentCategory !== ""}
-                      className={`w-full p-3 border rounded-xl outline-none ${theme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'}`} 
+                      disabled={editingHasChildren}
+                      className={`w-full p-3 border rounded-xl outline-none disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'}`} 
                     >
                       <option value="">None (Make it a Main Category)</option>
                       {mainCategories.map(cat => (

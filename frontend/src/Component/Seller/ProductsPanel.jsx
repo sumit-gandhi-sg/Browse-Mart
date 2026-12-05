@@ -1,22 +1,23 @@
 import axios from "axios";
 import { Button, Input, SectionTitle, Select, ToggleSwitch } from "../../LIBS";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BiLoaderAlt } from "react-icons/bi";
 import { FaTrash, FaSearch, FaBoxOpen, FaChevronLeft, FaChevronRight, FaPen } from "react-icons/fa";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
-import { formatNumber, swalWithCustomConfiguration } from "../../utility/constant";
+import { customToast, formatNumber, swalWithCustomConfiguration } from "../../utility/constant";
 import { useCategory } from "../../Context/categoryContext";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
 export const ProductsPanel = () => {
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [productArr, setProductArr] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [productCount, setProductCount] = useState(null);
+  const [productCount, setProductCount] = useState(0);
   const [productRange, setProductRange] = useState({});
   const [isDataFetching, setIsDataFetching] = useState(false);
   const [deletingProductId, setDeletingProductId] = useState("");
@@ -24,12 +25,12 @@ export const ProductsPanel = () => {
   const { theme } = useTheme();
   const { authToken } = useAuth();
   const { categories } = useCategory();
+  const debounceRef = useRef(null);
 
   const dynamicCategories = categories?.filter(c => c.parentCategory === null).map(mainCat => {
      return { id: mainCat._id, value: mainCat._id, displayName: mainCat.name };
   }) || [];
 
-  let tempSearchQuery = "";
   const visiblePages = Array.from({ length: totalPages }, (_, index) => index + 1)
     .filter((page) => page >= Math.max(1, currentPage - 1))
     .filter((page) => page <= Math.min(totalPages, currentPage + 1));
@@ -44,15 +45,15 @@ export const ProductsPanel = () => {
             "Content-Type": "application/json; charset=UTF-8",
             Authorization: `Bearer ${authToken}`,
           },
-          params: { filters, page: currentPage, search: searchQuery },
+          params: { ...filters, page: currentPage, search: searchQuery },
         }
       );
-      setProductArr(response?.data?.allProduct);
-      setTotalPages(response?.data?.totalPages);
-      setProductCount(response?.data?.totalProducts);
+      setProductArr(response?.data?.allProduct || []);
+      setTotalPages(response?.data?.totalPages || 1);
+      setProductCount(response?.data?.totalProducts || 0);
       setProductRange({
-        startProductIndex: response?.data?.startProductIndex,
-        endProductIndex: response?.data?.endProductIndex,
+        startProductIndex: response?.data?.startProductIndex || 0,
+        endProductIndex: response?.data?.endProductIndex || 0,
       });
     } catch (error) {
       console.error(error?.response?.data?.message || error.message);
@@ -73,8 +74,19 @@ export const ProductsPanel = () => {
   };
 
   useEffect(() => {
-    getAllProduct();
+    if (authToken) {
+      getAllProduct();
+    }
   }, [authToken, JSON.stringify(filters), currentPage, searchQuery]);
+
+  useEffect(() => {
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setCurrentPage(1);
+    }, 350);
+    return () => clearTimeout(debounceRef.current);
+  }, [searchInput]);
 
   const handleDeleteProduct = async (productId) => {
     const response = await swalWithCustomConfiguration.fire({
@@ -131,11 +143,11 @@ export const ProductsPanel = () => {
             <h1 className="text-3xl font-extrabold tracking-tight mb-2">Inventory</h1>
             <p className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>Manage your product catalog</p>
           </div>
-          <Link to={"add"}>
-            <Button
-              className="px-6 py-3 font-bold bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 transition-colors w-full tablet:w-auto"
-              btntext="+ Add New Product"
-            />
+          <Link
+            to={"add"}
+            className="inline-flex items-center justify-center px-6 py-3 font-bold bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-500/30 hover:bg-indigo-700 transition-colors w-full tablet:w-auto"
+          >
+            + Add New Product
           </Link>
         </div>
 
@@ -151,11 +163,13 @@ export const ProductsPanel = () => {
                   ? "bg-gray-900 text-white border-gray-700 focus:border-indigo-500 focus:ring-indigo-500/20"
                   : "bg-gray-50 text-gray-900 border-gray-200 focus:border-indigo-500 focus:ring-indigo-500/20"
               }`}
-              value={searchQuery}
-              onChange={(e) => { tempSearchQuery = e?.target?.value; }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e?.target?.value || "")}
               onKeyDown={(e) => {
                 if (e?.key?.toString().toLowerCase() === "enter") {
-                  setSearchQuery(tempSearchQuery);
+                  clearTimeout(debounceRef.current);
+                  setSearchQuery(searchInput.trim());
+                  setCurrentPage(1);
                 }
               }}
             />
@@ -223,7 +237,11 @@ export const ProductsPanel = () => {
                       <tr key={product?._id} className={`transition-colors hover:bg-black/5 dark:hover:bg-white/5`}>
                         <td className="p-4 pl-6 flex items-center gap-4">
                           <img
-                            src={product?.image?.[0]}
+                            src={
+                              Array.isArray(product?.image)
+                                ? product.image[0]
+                                : product?.image || "/icons/icon-192x192.png"
+                            }
                             alt={product?.name}
                             className={`w-14 h-14 rounded-lg object-cover shadow-sm border ${theme === 'dark' ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-white'}`}
                           />
@@ -256,26 +274,40 @@ export const ProductsPanel = () => {
                               onToggle={async (state) => {
                                 try {
                                   await axios.patch(
-                                    `${SERVER_URL}/api/seller/product/visibilty-toggle/${product?._id}`,
+                                    `${SERVER_URL}/api/seller/product/visibility-toggle/${product?._id}`,
                                     { state },
                                     { headers: { "Content-Type": "application/json; charset=UTF-8", Authorization: `Bearer ${authToken}` } }
                                   );
-                                } catch (error) { console.log(error); }
+                                  setProductArr((prev) =>
+                                    prev.map((item) =>
+                                      item?._id === product?._id
+                                        ? { ...item, isHide: !state }
+                                        : item
+                                    )
+                                  );
+                                  return true;
+                                } catch (error) {
+                                  customToast(theme).fire({
+                                    icon: "error",
+                                    title: error?.response?.data?.message || "Failed to update visibility",
+                                  });
+                                  return false;
+                                }
                               }}
                             />
                           </div>
                         </td>
                         <td className="p-4 pr-6 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <Link to={`/seller/products/edit/${product?._id}`}>
-                              <Button
-                                className={`p-2.5 rounded-lg border-2 inline-flex items-center justify-center transition-all duration-300 ${
-                                  theme === "dark" ? "border-indigo-500/20 text-indigo-400 hover:bg-indigo-500/20 hover:border-indigo-500 bg-indigo-500/10" 
-                                                   : "border-indigo-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 bg-white"
-                                }`}
-                                btntext=""
-                                icon={<FaPen className="text-base" />}
-                              />
+                            <Link
+                              to={`/seller/products/edit/${product?._id}`}
+                              aria-label="Edit product"
+                              className={`p-2.5 rounded-lg border-2 inline-flex items-center justify-center transition-all duration-300 ${
+                                theme === "dark" ? "border-indigo-500/20 text-indigo-400 hover:bg-indigo-500/20 hover:border-indigo-500 bg-indigo-500/10"
+                                                 : "border-indigo-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 bg-white"
+                              }`}
+                            >
+                              <FaPen className="text-base" />
                             </Link>
 
                             <Button

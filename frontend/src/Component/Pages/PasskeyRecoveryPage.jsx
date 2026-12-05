@@ -340,8 +340,18 @@ const PasskeyRecoveryPage = () => {
                     </div>
 
                     {/* ── Countdown Timer Display ── */}
-                    <div className="rounded-2xl border border-slate-800 bg-slate-800/40 p-5 text-center">
-                      <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-3">
+                    <div
+                      className={`rounded-2xl border p-5 text-center ${
+                        theme === "dark"
+                          ? "border-slate-800 bg-slate-800/40"
+                          : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <p
+                        className={`text-xs uppercase tracking-wider font-semibold mb-3 ${
+                          theme === "dark" ? "text-slate-400" : "text-slate-600"
+                        }`}
+                      >
                         Time Remaining Until Recovery Unlocks
                       </p>
                       <div className="flex items-center justify-center gap-4 text-center">

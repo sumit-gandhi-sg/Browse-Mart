@@ -1,8 +1,9 @@
+import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "../../Context/authContext";
 import { useTheme } from "../../Context/themeContext";
 import axios from "axios";
-import { SectionTitle, ServerError, Loader } from "../../LIBS";
+import { ServerError, Loader } from "../../LIBS";
 import { formatNumber } from "../../utility/constant";
 import { FaChartLine, FaShoppingCart, FaBox, FaUsers, FaStar, FaBoxOpen } from "react-icons/fa";
 
@@ -16,6 +17,7 @@ const DashBoard = () => {
   const { authToken } = useAuth();
 
   const getDashBoardDetail = async () => {
+    setError(null);
     setIsDataFetching(true);
 
     try {
@@ -38,7 +40,9 @@ const DashBoard = () => {
     }
   };
   useEffect(() => {
-    getDashBoardDetail();
+    if (authToken) {
+      getDashBoardDetail();
+    }
   }, [authToken]);
 
   if (isDataFetching) {
@@ -172,66 +176,68 @@ const DashBoard = () => {
           </div>
         </div>
 
-        {/* Bottom Section (Mock Data) */}
+        {/* Bottom Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10 px-2">
           
-          {/* Top Products */}
+          {/* Latest Products */}
           <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
             <h3 className="text-xl font-extrabold mb-6 flex items-center gap-2">
-               <FaStar className="text-amber-500" /> Top Performing Products
+               <FaStar className="text-amber-500" /> Latest Products
             </h3>
             
             <div className="space-y-4">
-              {[
-                { name: "Premium Wireless Headphones", sales: "1,156", revenue: "₹3,45,257", img: "🎧" },
-                { name: "Ergonomic Laptop Stand", sales: "956", revenue: "₹38,952", img: "💻" },
-                { name: "Impact Phone Case", sales: "841", revenue: "₹25,545", img: "📱" },
-              ].map((product, index) => (
-                <div key={index} className={`flex items-center justify-between p-4 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="h-10 w-10 flexItems-center justify-center bg-gray-200 dark:bg-gray-700 rounded-lg text-xl flex flex-shrink-0 items-center">
-                       {product.img}
+              {dashBoardDetail?.topProducts?.length > 0 ? (
+                dashBoardDetail.topProducts.map((product) => (
+                  <div key={product?._id} className={`flex items-center justify-between p-4 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
+                    <div className="flex items-center gap-4 min-w-0">
+                      <img
+                        src={Array.isArray(product?.image) ? product.image[0] : product?.image || "/icons/icon-192x192.png"}
+                        alt={product?.name}
+                        className="h-10 w-10 rounded-lg object-cover bg-gray-200 dark:bg-gray-700 flex-shrink-0"
+                      />
+                      <div className="min-w-0 pr-4">
+                        <p className={`font-bold truncate ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{product?.name}</p>
+                        <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>{product?.stock ?? 0} in stock</p>
+                      </div>
                     </div>
-                    <div className="min-w-0 pr-4">
-                       <p className={`font-bold truncate ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{product.name}</p>
-                       <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>{product.sales} sales</p>
-                    </div>
+                    <span className={`font-black flex-shrink-0 text-indigo-600 dark:text-indigo-400`}>
+                      {formatNumber(product?.sellingPrice ?? product?.price ?? product?.mrpPrice ?? 0)}
+                    </span>
                   </div>
-                  <span className={`font-black flex-shrink-0 text-indigo-600 dark:text-indigo-400`}>{product.revenue}</span>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">No products added to your catalog yet.</p>
+              )}
             </div>
           </div>
 
-          {/* Recent Reviews */}
+          {/* Quick Actions */}
           <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
             <h3 className="text-xl font-extrabold mb-6 flex items-center gap-2">
-               <FaStar className="text-amber-500" /> Recent Customer Reviews
+               <FaBoxOpen className="text-indigo-500" /> Store Quick Actions
             </h3>
-            
-            <div className="space-y-4">
-              {[
-                { name: "Lisa Anderson", review: "Great product! Exactly what I was looking for. Super quick delivery as well.", rating: 5, initial: "L" },
-                { name: "James Cooper", review: "Good quality but shipping took longer than expected to California.", rating: 4, initial: "J" },
-                { name: "Maria Garcia", review: "Amazing customer service and product quality! The packaging was gorgeous.", rating: 5, initial: "M" },
-              ].map((review, index) => (
-                <div key={index} className={`p-5 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
-                  <div className="flex items-center gap-3 mb-2">
-                     <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-white shadow-sm ${index % 2 === 0 ? 'bg-indigo-500' : 'bg-pink-500'}`}>
-                        {review.initial}
-                     </div>
-                     <div>
-                        <span className={`block font-bold text-sm ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{review.name}</span>
-                        <div className="flex text-amber-400 text-[10px]">
-                          {Array(5).fill("").map((_, i) => (
-                            <FaStar key={i} className={i < review.rating ? "text-amber-400" : "text-gray-300 dark:text-gray-600"} />
-                          ))}
-                        </div>
-                     </div>
-                  </div>
-                  <p className={`text-sm leading-relaxed mt-3 italic ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>"{review.review}"</p>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-3">
+              <Link
+                to="/seller/products/add"
+                className="flex items-center justify-between rounded-2xl border p-4 font-semibold transition-colors bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-600"
+              >
+                <span>Add a New Product</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link
+                to="/seller/orders"
+                className={`flex items-center justify-between rounded-2xl border p-4 font-semibold transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800 text-gray-200' : 'bg-gray-50 border-gray-200 hover:bg-gray-100 text-gray-800'}`}
+              >
+                <span>Manage Customer Orders</span>
+                <span>&rarr;</span>
+              </Link>
+              <Link
+                to="/seller/customers"
+                className={`flex items-center justify-between rounded-2xl border p-4 font-semibold transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800 text-gray-200' : 'bg-gray-50 border-gray-200 hover:bg-gray-100 text-gray-800'}`}
+              >
+                <span>View Customers</span>
+                <span>&rarr;</span>
+              </Link>
             </div>
           </div>
           

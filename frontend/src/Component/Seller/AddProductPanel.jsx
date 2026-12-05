@@ -17,7 +17,6 @@ import {
 import { useCategory } from "../../Context/categoryContext";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 
 export const AddProductPanel = () => {
   const [productForm, setProductForm] = useState(initialProductDetails);
@@ -46,13 +45,21 @@ export const AddProductPanel = () => {
   useEffect(() => {
     if (isEditMode && authToken) {
       fetchProductDetails();
+    } else if (!isEditMode) {
+      setProductForm(initialProductDetails);
+      setImages([]);
+      setError({});
     }
-  }, [id, authToken]);
+  }, [id, isEditMode, authToken]);
 
   const fetchProductDetails = async () => {
     try {
       setIsFetchingInitialData(true);
-      const response = await axios.get(`${SERVER_URL}/api/product/${id}`);
+      const response = await axios.get(`${SERVER_URL}/api/seller/product/${id}`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
       const productData = response?.data?.product;
       if (productData) {
         setProductForm({
@@ -99,6 +106,11 @@ export const AddProductPanel = () => {
 
   // The client-side Cloudinary logic has been removed. Uploads are strictly handled by the Backend Node Server.
 
+  const selectedCategoryObj = dynamicCategories?.find(
+    (item) => item.value === productForm?.category
+  );
+  const subCategoriesList = selectedCategoryObj?.child || [];
+
   const validateForm = () => {
     const requiredFields = [
       "name",
@@ -112,7 +124,11 @@ export const AddProductPanel = () => {
 
     const formErrors = checkValidation(productForm, requiredFields) || {};
 
-    if (!productForm?.subCategory && productForm?.category !== "others") {
+    if (
+      subCategoriesList.length > 0 &&
+      !productForm?.subCategory &&
+      productForm?.category !== "others"
+    ) {
       formErrors.subCategory = "Sub Category is required!";
     }
 
@@ -159,6 +175,7 @@ export const AddProductPanel = () => {
       const formData = new FormData();
       
       Object.keys(productForm).forEach((key) => {
+         if (key === "subCategory" && !productForm[key]) return;
          formData.append(key, productForm[key]);
       });
       
@@ -446,13 +463,19 @@ export const AddProductPanel = () => {
               }`}
               id="subCategory"
               disabled={
-                productForm?.category === "others" || !productForm?.category
+                productForm?.category === "others" ||
+                !productForm?.category ||
+                subCategoriesList.length === 0
               }
               onChange={handleChange}
               value={productForm?.subCategory}
             >
-              <option value="">Select Sub Category</option>
-              {dynamicCategories?.find(item => item.value === productForm?.category)?.child?.map((subItem) => (
+              <option value="">
+                {subCategoriesList.length === 0 && productForm?.category
+                  ? "No Sub Categories"
+                  : "Select Sub Category"}
+              </option>
+              {subCategoriesList.map((subItem) => (
                 <option key={subItem.id} value={subItem.id}>
                   {subItem.name.toCapitalize()}
                 </option>

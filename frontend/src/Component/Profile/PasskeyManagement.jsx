@@ -63,11 +63,20 @@ const PasskeyManagement = () => {
   useEffect(() => {
     if (authToken) {
       fetchCredentials();
+    } else {
+      setIsLoading(false);
     }
   }, [authToken]);
 
   // --- Add a new passkey ---
   const handleAddPasskey = async () => {
+    if (!supportsWebAuthn) {
+      customToast(theme).fire({
+        icon: "error",
+        title: "Passkeys are not supported in this browser.",
+      });
+      return;
+    }
     setIsAddingPasskey(true);
     try {
       const { data } = await axios.post(
@@ -238,7 +247,7 @@ const PasskeyManagement = () => {
         hour: "2-digit",
         minute: "2-digit",
       });
-    } catch (e) {
+    } catch {
       return "Unknown";
     }
   };
@@ -272,8 +281,9 @@ const PasskeyManagement = () => {
           <Button
             btntext="Add Passkey"
             icon={<FaPlus className="text-xs" />}
+            disabled={!supportsWebAuthn}
             onClick={() => setShowAddModal(true)}
-            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700"
+            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
           />
         </div>
 

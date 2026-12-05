@@ -34,7 +34,10 @@ const ProductCard = ({ product }) => {
     navigate(`/product/${id}`);
   };
 
-  const selling = sellingPrice || price;
+  const selling = sellingPrice ?? price;
+  const thumbnail = Array.isArray(image)
+    ? image[0]
+    : image || "/icons/icon-192x192.png";
   const discountPct =
     mrpPrice && selling && mrpPrice > selling
       ? Math.round(((mrpPrice - selling) / mrpPrice) * 100)
@@ -56,7 +59,7 @@ const ProductCard = ({ product }) => {
       {/* ── Image Section ───────────────────────────────────────── */}
       <div className="relative overflow-hidden aspect-square bg-gray-100">
         <img
-          src={image || "#"}
+          src={thumbnail}
           alt={name}
           className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-110"
         />
@@ -144,7 +147,7 @@ const ProductCard = ({ product }) => {
                   </svg>
                 ))}
               </div>
-              {ratingNumber && (
+              {ratingNumber > 0 && (
                 <span
                   className={`text-[11px] font-roboto font-medium ${
                     isDark ? "text-gray-400" : "text-gray-500"
@@ -179,7 +182,7 @@ const ProductCard = ({ product }) => {
 
         {/* Add to Cart / Out of Stock Button */}
         <div className="mt-auto pt-1">
-          {stock ? (
+          {stock > 0 ? (
             <AddToCartButton
               authToken={authToken}
               userDetail={userDetail}

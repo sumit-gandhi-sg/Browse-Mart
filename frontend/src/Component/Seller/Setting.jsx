@@ -1,23 +1,47 @@
-import { useState } from "react";
+import axios from "axios";
+import { useEffect, useState } from "react";
 import { useTheme } from "../../Context/themeContext";
+import { useAuth } from "../../Context/authContext";
 import { Button, Input, SectionTitle, TextArea } from "../../LIBS";
+import { customToast } from "../../utility/constant";
+
+const SERVER_URL = import.meta.env.VITE_SERVER_URL;
+const DEFAULT_SETTINGS = {
+  businessName: "",
+  supportEmail: "",
+  supportPhone: "",
+  website: "",
+  address: "",
+  taxLabel: "GST",
+  currency: "INR",
+  lowStockThreshold: "10",
+  orderAutoConfirm: false,
+  sendOrderEmail: true,
+  sendStockAlert: true,
+  weeklyReport: false,
+};
 
 const Setting = () => {
   const { theme } = useTheme();
-  const [formData, setFormData] = useState({
-    businessName: "",
-    supportEmail: "",
-    supportPhone: "",
-    website: "",
-    address: "",
-    taxLabel: "GST",
-    currency: "INR",
-    lowStockThreshold: "10",
-    orderAutoConfirm: false,
-    sendOrderEmail: true,
-    sendStockAlert: true,
-    weeklyReport: false,
+  const { authToken } = useAuth();
+  const [formData, setFormData] = useState(DEFAULT_SETTINGS);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
   });
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("sellerSettings");
+      if (saved) {
+        setFormData((prev) => ({ ...prev, ...JSON.parse(saved) }));
+      }
+    } catch {
+      localStorage.removeItem("sellerSettings");
+    }
+  }, []);
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
@@ -27,8 +51,56 @@ const Setting = () => {
     }));
   };
 
-  const handleSubmit = (event) => {
+  const handlePasswordChange = (event) => {
+    const { name, value } = event.target;
+    setPasswordForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setIsSaving(true);
+    try {
+      localStorage.setItem("sellerSettings", JSON.stringify(formData));
+
+      if (
+        passwordForm.currentPassword ||
+        passwordForm.newPassword ||
+        passwordForm.confirmPassword
+      ) {
+        if (
+          !passwordForm.currentPassword ||
+          !passwordForm.newPassword ||
+          !passwordForm.confirmPassword
+        ) {
+          throw new Error("All three password fields are required to change password.");
+        }
+        if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+          throw new Error("New password and confirm password do not match.");
+        }
+        await axios.post(
+          `${SERVER_URL}/api/user/change-password`,
+          passwordForm,
+          { headers: { Authorization: `Bearer ${authToken}` } }
+        );
+        setPasswordForm({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+      }
+
+      customToast(theme).fire({
+        icon: "success",
+        title: "Settings saved!",
+      });
+    } catch (err) {
+      customToast(theme).fire({
+        icon: "error",
+        title: err?.response?.data?.message || err?.message || "Failed to save settings.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -213,41 +285,55 @@ const Setting = () => {
         >
           <h3 className="text-lg font-semibold">Security</h3>
           <div className="mt-4 grid grid-cols-1 small-device:grid-cols-3 gap-4">
-            <Input type="password" placeholder="Current Password" />
-            <Input type="password" placeholder="New Password" />
-            <Input type="password" placeholder="Confirm Password" />
+            <Input
+              type="password"
+              name="currentPassword"
+              placeholder="Current Password"
+              value={passwordForm.currentPassword}
+              onChange={handlePasswordChange}
+            />
+            <Input
+              type="password"
+              name="newPassword"
+              placeholder="New Password"
+              value={passwordForm.newPassword}
+              onChange={handlePasswordChange}
+            />
+            <Input
+              type="password"
+              name="confirmPassword"
+              placeholder="Confirm Password"
+              value={passwordForm.confirmPassword}
+              onChange={handlePasswordChange}
+            />
           </div>
         </div>
 
         <div className="flex flex-wrap gap-3 pb-8">
           <Button
             type="submit"
-            btntext="Save Changes"
+            loading={isSaving}
+            disabled={isSaving}
+            btntext={isSaving ? "Saving..." : "Save Changes"}
             className="rounded-md bg-purple-600 px-5 py-2 text-white hover:bg-purple-700"
           />
           <Button
+            type="button"
             btntext="Reset"
             className={`rounded-md px-5 py-2 ${
               theme === "dark"
                 ? "bg-gray-700 text-white"
                 : "bg-gray-200 text-gray-900"
             }`}
-            onClick={() =>
-              setFormData({
-                businessName: "",
-                supportEmail: "",
-                supportPhone: "",
-                website: "",
-                address: "",
-                taxLabel: "GST",
-                currency: "INR",
-                lowStockThreshold: "10",
-                orderAutoConfirm: false,
-                sendOrderEmail: true,
-                sendStockAlert: true,
-                weeklyReport: false,
-              })
-            }
+            onClick={() => {
+              localStorage.removeItem("sellerSettings");
+              setFormData(DEFAULT_SETTINGS);
+              setPasswordForm({
+                currentPassword: "",
+                newPassword: "",
+                confirmPassword: "",
+              });
+            }}
           />
         </div>
       </form>

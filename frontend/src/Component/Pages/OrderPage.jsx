@@ -22,6 +22,7 @@ const Orderpage = () => {
     (status) => status !== "cancelled"
   );
   const getOrderDetailsById = async () => {
+    setError(null);
     setIsOrderDataFetching(true);
     try {
       const response = await axios?.post(
@@ -43,7 +44,7 @@ const Orderpage = () => {
     } catch (error) {
       const { data, status } = error?.response || {};
       if (status === 404) {
-        setError({ message: data?.message, status: status });
+        setError({ message: data?.message || "Order not found", status: status });
       } else {
         setError({ error: "Internal Server Error", status: 500 });
       }
@@ -52,23 +53,26 @@ const Orderpage = () => {
     }
   };
   useEffect(() => {
-    if (!authToken) navigate("/login");
-  }, [authToken, navigate]);
-  useEffect(() => {
-    getOrderDetailsById();
-  }, [orderId]);
+    if (!authToken) {
+      navigate("/login");
+    } else if (orderId) {
+      getOrderDetailsById();
+    }
+  }, [authToken, orderId, navigate]);
 
   if (isOrderDataFetching) {
     return <Loader />;
   }
-  if (!isOrderDataFetching && !orderDetails && !error) {
+  if (error?.status === 500) return <ServerError />;
+  if (error?.status === 404 || (!isOrderDataFetching && !orderDetails)) {
     return (
-      <div className="text-center text-2xl font-semibold text-red-500">
-        No Order Found
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-2xl font-semibold text-red-500">
+          {error?.message || "No Order Found"}
+        </p>
       </div>
     );
   }
-  if (error?.status === 500) return <ServerError />;
   return (
     <div
       className={`min-h-screen w-full px-3 mobile:px-4 tablet:px-6 py-6 tablet:py-10 flex justify-center font-roboto ${
@@ -224,14 +228,17 @@ const Orderpage = () => {
                   <p className={`text-lg ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{orderDetails?.shippingAddress?.customerName?.toCapitalize() || orderDetails?.customerDetail?.customerName?.toCapitalize()}</p>
                   <p className={`leading-relaxed ${theme === 'dark' ? 'text-gray-300' : 'text-gray-600'}`}>
                     {orderDetails?.shippingAddress &&
-                      Object.values(orderDetails.shippingAddress)
+                      [
+                        orderDetails.shippingAddress.addressLine1,
+                        orderDetails.shippingAddress.addressLine2,
+                        orderDetails.shippingAddress.city,
+                        orderDetails.shippingAddress.state,
+                        orderDetails.shippingAddress.pinCode,
+                        orderDetails.shippingAddress.country,
+                      ]
                         .filter(Boolean)
-                        .map((item, index, arr) => (
-                          <span key={index}>
-                            {item.toString().toCapitalize()}
-                            {index < arr.length - 1 ? ", " : ""}
-                          </span>
-                        ))}
+                        .map((item) => item.toString().toCapitalize())
+                        .join(", ")}
                   </p>
                 </div>
               </div>
@@ -263,7 +270,11 @@ const Orderpage = () => {
                     <div className="flex gap-4 col-span-1 tablet:col-span-2 items-center">
                       <div className={`h-24 w-24 flex-shrink-0 cursor-pointer rounded-xl overflow-hidden border p-1 ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`} onClick={() => navigate(`/product/${product?.productId || product?.id || product?._id}`)}>
                         <img
-                          src={product?.productImage}
+                          src={
+                            Array.isArray(product?.productImage)
+                              ? product.productImage[0]
+                              : product?.productImage || "/icons/icon-192x192.png"
+                          }
                           className="w-full h-full object-cover rounded-lg"
                           alt={product?.productName}
                         />

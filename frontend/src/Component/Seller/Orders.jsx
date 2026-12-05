@@ -229,11 +229,11 @@ const Orders = () => {
               <div className="px-5 pb-5 tablet:px-7 tablet:pb-7">
                 <h3 className={`text-[11px] tracking-widest uppercase font-black mb-3 ml-1 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-400'}`}>Ordered Products</h3>
                 <div className={`border rounded-[16px] flex flex-col divide-y flex-1 max-h-[400px] overflow-y-auto fancy-scroll shadow-inner ${theme === 'dark' ? 'border-gray-800 divide-gray-800 bg-gray-950/50' : 'border-gray-200 divide-gray-100 bg-white'}`}>
-                  {order?.orderItems?.map((item) => (
-                    <div key={item?.productId} className={`grid grid-cols-1 tablet:grid-cols-4 gap-4 p-5 items-center transition-colors hover:bg-black/5 dark:hover:bg-white/5`}>
+                  {order?.orderItems?.map((item, idx) => (
+                    <div key={`${item?.productId || "item"}-${idx}`} className={`grid grid-cols-1 tablet:grid-cols-4 gap-4 p-5 items-center transition-colors hover:bg-black/5 dark:hover:bg-white/5`}>
                       <div className="flex gap-4 col-span-1 tablet:col-span-2 items-center min-w-0">
                         <div className={`h-16 w-16 tablet:h-[84px] tablet:w-[84px] flex-shrink-0 rounded-xl overflow-hidden border shadow-sm p-1 ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-                          <img src={item?.productImage} className="w-full h-full object-cover rounded-lg" alt={item?.productName} />
+                          <img src={Array.isArray(item?.productImage) ? item.productImage[0] : item?.productImage || "/icons/icon-192x192.png"} className="w-full h-full object-cover rounded-lg" alt={item?.productName} />
                         </div>
                         <div className="min-w-0 pr-4">
                            <p className={`font-bold text-[15px] tablet:text-base line-clamp-2 leading-snug ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{item?.productName}</p>

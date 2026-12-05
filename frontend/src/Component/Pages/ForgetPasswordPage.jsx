@@ -55,11 +55,7 @@ const ForgetPasswordPage = () => {
       })
       .catch((error) => {
         console.log(error);
-        const {
-          message = "",
-          sucess = undefined,
-          requiresVerification = undefined,
-        } = error?.response?.data || error;
+        const { message = "" } = error?.response?.data || error;
 
         setErrorMessage(message);
       })
@@ -96,11 +92,7 @@ const ForgetPasswordPage = () => {
         }
       })
       .catch((error) => {
-        const {
-          message = "",
-          sucess = undefined,
-          requiresVerification = undefined,
-        } = error?.response?.data || error;
+        const { message = "" } = error?.response?.data || error;
         setErrorMessage(message || "Something went wrong");
       })
       .finally(() => {
@@ -111,6 +103,8 @@ const ForgetPasswordPage = () => {
 
   //Handling Saving New Password
   const handleResetPassword = async (e) => {
+    e?.preventDefault();
+    setErrorMessage("");
     if (newPassword.length < 6 || !/[!@#$%^&*(),.?":{}|<>]/.test(newPassword)) {
       setErrorMessage(
         "Password must be at least 6 characters long and include at least one special character (e.g., @, #, $, !).",
@@ -118,7 +112,6 @@ const ForgetPasswordPage = () => {
       return;
     }
     setIsProcessing(true);
-    e.preventDefault();
     axios({
       method: "post",
       url: `${SERVER_URL}/api/auth/set-password`,
@@ -132,24 +125,39 @@ const ForgetPasswordPage = () => {
         setNewPassword("");
         const { status, data } = response;
         if (status === 200) {
-          Swal.fire("Congrats", data?.message, "success").then((value) => {
+          Swal.fire("Congrats", data?.message, "success").then(() => {
             navigate("/login");
           });
         }
       })
       .catch((error) => {
-        setMessage(error?.response?.data?.message);
+        setErrorMessage(error?.response?.data?.message || "Failed to reset password");
       })
       .finally(() => {
         localStorage.removeItem("resetToken");
         setIsProcessing(false);
       });
   };
+  const handleResendOtp = () => {
+    setErrorMessage("");
+    setMessage("");
+    axios
+      .post(`${SERVER_URL}/api/auth/resend-otp`, {
+        email,
+        purpose: "password_reset",
+      })
+      .then(({ data }) => {
+        setMessage(data?.message || "OTP sent to your email.");
+      })
+      .catch((error) => {
+        setErrorMessage(error?.response?.data?.message || "Failed to resend OTP.");
+      });
+  };
   useEffect(() => {
     if (authToken) {
       navigate("/");
     }
-  });
+  }, [authToken, navigate]);
   return (
     !authToken && (
       <div
@@ -250,6 +258,7 @@ const ForgetPasswordPage = () => {
                     )}
 
                     <Button
+                      type="submit"
                       btntext={isProcessing ? "Sending OTP..." : "Send OTP"}
                       onClick={handleSendOtp}
                       icon={
@@ -271,6 +280,7 @@ const ForgetPasswordPage = () => {
                     errorMessage={errorMessage}
                     isProcessing={isProcessing}
                     onOtpVerify={handleVerifyOtp}
+                    onResendOTP={handleResendOtp}
                   />
                 )}
 
@@ -313,6 +323,7 @@ const ForgetPasswordPage = () => {
                     )}
 
                     <Button
+                      type="submit"
                       btntext={isProcessing ? "Resetting..." : "Reset Password"}
                       onClick={handleResetPassword}
                       className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-white"

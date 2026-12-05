@@ -2,11 +2,12 @@ import React, { useEffect, useState } from "react";
 import { useTheme } from "../../Context/themeContext";
 import { SideBar } from "../../LIBS";
 import { useAuth } from "../../Context/authContext";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const AdminLayout = () => {
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState(0);
   const { authToken } = useAuth();
 
@@ -42,6 +43,15 @@ const AdminLayout = () => {
       navigate: "newsletter",
     },
   ];
+
+  useEffect(() => {
+    const matched = tabs.findIndex((t) =>
+      t.navigate
+        ? location.pathname.startsWith(`/admin/${t.navigate}`)
+        : location.pathname === "/admin" || location.pathname === "/admin/"
+    );
+    if (matched !== -1) setActiveTab(matched);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!authToken) {

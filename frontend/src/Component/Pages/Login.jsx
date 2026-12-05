@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FaEyeSlash, FaEye } from "react-icons/fa";
 import { useTheme } from "../../Context/themeContext";
 import { Button, Input, OTPInput, PasskeyButton } from "../../LIBS";
@@ -32,6 +32,11 @@ const Login = () => {
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [step, setStep] = useState(1);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const themeRef = useRef(theme);
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
   const [isPasswordShow, setIsPasswordShow] = useState(false);
   const [isProcessing, setIsProcessing] = useState({
     form: false,
@@ -40,7 +45,11 @@ const Login = () => {
     otpVerification: false,
   });
   const [isPasskeyLoggingIn, setIsPasskeyLoggingIn] = useState(false);
-  const redirect = new URLSearchParams(location?.search)?.get("redirect");
+  const rawRedirect = new URLSearchParams(location?.search)?.get("redirect");
+  const redirect =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/";
   const [searchParams] = useSearchParams();
   const googleError = searchParams.get("error");
   const googleErrorMessage =
@@ -64,8 +73,8 @@ const Login = () => {
         if (response.status === 200) {
           localStorage.setItem("AuthToken", response?.data?.AuthToken);
           setAuthToken(response?.data?.AuthToken);
-          navigate(redirect ? `${redirect}` : "/");
-          customToast(theme).fire({
+          navigate(redirect);
+          customToast(themeRef.current).fire({
             icon: "success",
             title: "User Login Successfully !",
           });
@@ -79,10 +88,11 @@ const Login = () => {
           error: apiErrorMessage = null,
         } = error?.response?.data || error;
         if (status === 403 && requiresVerification) {
+          setPendingEmail(formData?.email || "");
           setMessage(message);
           setStep(2);
         } else {
-          customToast(theme).fire({
+          customToast(themeRef.current).fire({
             icon: "error",
             title: message || "Something went wrong",
             text: apiErrorMessage,
@@ -123,7 +133,7 @@ const Login = () => {
           icon: "success",
           title: "Logged in with Passkey!",
         });
-        navigate(redirect ? `${redirect}` : "/");
+        navigate(redirect);
       }
     } catch (err) {
       console.error("Passkey login error:", err);
@@ -175,11 +185,11 @@ const Login = () => {
         if (verifyRes.data?.success && !isCancelled) {
           localStorage.setItem("AuthToken", verifyRes.data.AuthToken);
           setAuthToken(verifyRes.data.AuthToken);
-          customToast(theme).fire({
+          customToast(themeRef.current).fire({
             icon: "success",
             title: "Logged in with Passkey!",
           });
-          navigate(redirect ? `${redirect}` : "/");
+          navigate(redirect);
         }
       } catch (err) {
         if (err.name !== "AbortError" && err.name !== "NotAllowedError") {
@@ -205,7 +215,6 @@ const Login = () => {
     navigate,
     redirect,
     setAuthToken,
-    theme,
   ]);
 
   const handleOtpSubmit = (otp) => {
@@ -224,23 +233,23 @@ const Login = () => {
       url: `${SERVER_URL}/api/auth/email-verification`,
       data: {
         otp,
-        email: loginData?.email || guestUser?.email,
+        email: pendingEmail || loginData?.email,
       },
       headers: { "Content-Type": "application/json; charset=UTF-8" },
     })
       .then((response) => {
-        if (response.status === 201) {
-          localStorage.setItem("AuthToken", response?.data?.authToken);
-          setAuthToken(response?.data?.authToken);
-          navigate(redirect ? `${redirect}` : "/");
+        if (response.status === 200 || response.status === 201) {
+          const token = response?.data?.authToken || response?.data?.AuthToken;
+          if (token) {
+            localStorage.setItem("AuthToken", token);
+            setAuthToken(token);
+          }
+          navigate(redirect);
         }
       })
       .catch((error) => {
         const data = error?.response?.data;
-        const status = error?.response?.status;
-        if (status === 400) {
-          setErrorMessage(data?.message);
-        }
+        setErrorMessage(data?.message || "Invalid or expired OTP");
       })
       .finally(() => {
         setIsProcessing((prev) => ({ ...prev, [caller]: false }));
@@ -254,7 +263,7 @@ const Login = () => {
     axios({
       method: "POST",
       url: `${SERVER_URL}/api/auth/resend-otp`,
-      data: { email: loginData?.email },
+      data: { email: pendingEmail || loginData?.email },
       headers: { "Content-Type": "application/json; charset=UTF-8" },
     })
       .then((response) => {
@@ -306,7 +315,7 @@ const Login = () => {
   };
 
   useEffect(() => {
-    if (authToken) navigate(redirect ? `${redirect}` : "/");
+    if (authToken) navigate(redirect);
   }, [authToken, navigate, redirect]);
 
   return (
@@ -501,7 +510,6 @@ const Login = () => {
                       type="submit"
                       btntext="Login with Password"
                       className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-white"
-                      onClick={handleSubmit}
                       icon={
                         isProcessing.form ? (
                           <BiLoaderAlt className="h-5 w-5 animate-spin" />

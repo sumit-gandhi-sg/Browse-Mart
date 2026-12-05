@@ -18,6 +18,7 @@ import {
 import { Button, Input } from "../../LIBS";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
+import { useUser } from "../../Context/userContext";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -46,6 +47,7 @@ const SellerRegistrationPage = () => {
   const [sellerDetail, setSellerDetail] = useState(initialSellerDetails);
   const { theme } = useTheme();
   const { authToken } = useAuth();
+  const { setUserDetail } = useUser();
   const [isDataSending, setIsDataSending] = useState(false);
   const [error, setError] = useState({});
   const [activeTab, setActiveTab] = useState(0);
@@ -89,8 +91,10 @@ const SellerRegistrationPage = () => {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const allValid = tabs.every((tab) => validateTabFields(tab?.id));
-    if (!allValid) {
+    if (isDataSending) return;
+    const firstInvalidTab = tabs.findIndex((tab) => !validateTabFields(tab?.id));
+    if (firstInvalidTab !== -1) {
+      setActiveTab(firstInvalidTab);
       return;
     }
 
@@ -106,16 +110,19 @@ const SellerRegistrationPage = () => {
       });
 
       if (response?.status === 201) {
+        setUserDetail((prev) =>
+          prev ? { ...prev, userType: "seller" } : prev
+        );
         swalWithCustomConfiguration?.fire({
           title: "Seller Registration Successful!",
           text: "You have successfully registered as a seller.",
           icon: "success",
         });
-        navigate("/");
+        navigate("/seller");
       }
     } catch (requestError) {
       const { status, data } = requestError?.response || {};
-      if (status === 400) {
+      if (status === 400 || status === 403 || status === 409) {
         swalWithCustomConfiguration?.fire({
           title: "Seller Registration Failed!",
           text: data?.message,
@@ -124,7 +131,7 @@ const SellerRegistrationPage = () => {
       } else {
         swalWithCustomConfiguration?.fire({
           title: "Something went wrong",
-          text: "Please try again in a moment.",
+          text: data?.message || "Please try again in a moment.",
           icon: "error",
         });
       }

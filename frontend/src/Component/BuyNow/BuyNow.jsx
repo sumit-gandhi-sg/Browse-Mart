@@ -13,6 +13,7 @@ import { useTheme } from "../../Context/themeContext";
 import { Loader, Button, Input } from "../../LIBS";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
+import { useCart } from "../../Context/cartContext";
 import { MdLocationOn, MdPayment, MdShoppingBag, MdCheckCircle, MdCreditCard } from "react-icons/md";
 import { FaLock, FaTruck, FaTag } from "react-icons/fa";
 import { BsLightningChargeFill } from "react-icons/bs";
@@ -64,6 +65,7 @@ const BuyNow = () => {
   const { authToken } = useAuth();
   const { productId } = useParams();
   const { userDetail, setUserDetail } = useUser();
+  const { setCartCount } = useCart();
   const isDark = theme === "dark";
 
   const [isorderSubmitting, setIsOrderSubmitting] = useState(false);
@@ -72,28 +74,41 @@ const BuyNow = () => {
   const [paymentData, setPaymentData] = useState({ methodName: "", methodDetail: {} });
   const [errors, setErrors] = useState({});
   const [shippingAddress, setShippingAddress] = useState({});
+  const [customerPhone, setCustomerPhone] = useState("");
   const [isError, setIsError] = useState({});
+
+  useEffect(() => {
+    if (userDetail?.phoneNumber) {
+      setCustomerPhone(userDetail.phoneNumber);
+    }
+  }, [userDetail?.phoneNumber]);
 
   const totalMRP = productArr?.reduce((t, p) => t + (p?.mrpPrice || p?.price) * p?.quantity, 0);
   const totalSelling = productArr?.reduce((t, p) => t + (p?.sellingPrice || p?.price) * p?.quantity, 0);
   const totalDiscount = totalMRP - totalSelling;
-  const shippingCharges = totalSelling < 1000 ? Math.round(totalSelling * 0.1) : 0;
+  const shippingCharges = totalSelling > 0 && totalSelling < 1000 ? Math.round(totalSelling * 0.1) : 0;
   const grandTotal = totalSelling + shippingCharges;
 
-  /* ── API Calls (unchanged) ── */
+  /* ── API Calls ── */
   const getProductDataById = () => {
+    setIsError({});
     setIsDataFetching(true);
     axios({ method: "get", url: `${SERVER_URL}/api/product/${productId}` })
       .then(({ data, status }) => {
-        if (status === 200) setProductArr([{ ...data?.product, quantity: 1 }]);
+        if (status === 200 && data?.product) setProductArr([{ ...data.product, quantity: 1 }]);
       })
-      .catch(({ response: { data, status } }) => {
-        if (status === 404) setIsError({ error: data?.message, status });
+      .catch((err) => {
+        const { data, status } = err?.response || {};
+        setIsError({
+          error: data?.message || "Failed to load product.",
+          status: status || 500,
+        });
       })
       .finally(() => setIsDataFetching(false));
   };
 
   const getCartItem = () => {
+    setIsError({});
     setIsDataFetching(true);
     axios({
       method: "POST",
@@ -101,13 +116,22 @@ const BuyNow = () => {
       headers: { Authorization: `Bearer ${authToken}` },
       data: { userId: userDetail?.id },
     })
-      .then(({ data }) => setProductArr(data?.cartProduct))
-      .catch(console.error)
+      .then(({ data }) => setProductArr(data?.cartProduct || []))
+      .catch((err) => {
+        const { data, status } = err?.response || {};
+        setIsError({
+          error: data?.message || "Failed to load cart items.",
+          status: status || 500,
+        });
+      })
       .finally(() => setIsDataFetching(false));
   };
 
   const validateCheckoutDetails = () => {
     let errs = {};
+    if (!customerPhone?.toString().trim() || customerPhone.toString().trim().length < 10) {
+      errs.customerPhone = "Valid phone number is required.";
+    }
     addressInputField.forEach((field) => {
       if (field.required && !shippingAddress?.[field.value]) errs[field.value] = `${field.label} is required.`;
     });
@@ -130,24 +154,39 @@ const BuyNow = () => {
   };
 
   const submitOrder = () => {
-    setIsOrderSubmitting((prev) => !prev);
+    if (isorderSubmitting) return;
+    setIsOrderSubmitting(true);
     axios({
       method: "POST",
       url: `${SERVER_URL}/api/order/submit-order`,
       headers: { Authorization: `Bearer ${authToken}` },
-      data: { cartProduct: productArr, shippingAddress, paymentData },
+      data: {
+        cartProduct: productArr,
+        shippingAddress,
+        paymentData,
+        phoneNumber: customerPhone,
+        fromCart: !productId,
+      },
     })
       .then(({ data, status }) => {
         if (data?.updatedShippingAddress) {
           setUserDetail((prev) => ({ ...prev, shippingAddress: data?.updatedShippingAddress }));
         }
-        setIsOrderSubmitting((prev) => !prev);
+        if (typeof data?.cartCount === "number") {
+          setCartCount(data.cartCount);
+        }
         if (status === 201) navigate("/order-success", { state: data?.orderIds });
       })
-      .catch(({ response: { data, status } }) => {
-        setIsOrderSubmitting((prev) => !prev);
-        if (status === 404) swalWithCustomConfiguration?.fire("Oops!", data?.message, "error");
-        console.error(data);
+      .catch((err) => {
+        const { data } = err?.response || {};
+        swalWithCustomConfiguration?.fire(
+          "Oops!",
+          data?.message || "Failed to place order. Please try again.",
+          "error"
+        );
+      })
+      .finally(() => {
+        setIsOrderSubmitting(false);
       });
   };
 
@@ -181,11 +220,32 @@ const BuyNow = () => {
     }));
   };
 
-  useEffect(() => { productId ? getProductDataById() : getCartItem(); }, [productId]);
-  useEffect(() => { if (!authToken) navigate("/login"); });
+  useEffect(() => {
+    if (authToken) {
+      productId ? getProductDataById() : getCartItem();
+    }
+  }, [productId, authToken]);
+  useEffect(() => {
+    if (!authToken) navigate("/login");
+  }, [authToken, navigate]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   if (isDataFetching) return <Loader />;
+
+  if (!isDataFetching && (isError?.error || productArr?.length === 0)) {
+    return (
+      <div className={`min-h-screen flex flex-col items-center justify-center gap-4 p-6 ${isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+        <h2 className="text-2xl font-bold font-roboto">
+          {isError?.error || "No items available for checkout"}
+        </h2>
+        <Button
+          btntext={productId ? "Back to Products" : "Return to Cart"}
+          onClick={() => navigate(productId ? "/products" : "/cart")}
+          className="rounded-xl bg-indigo-600 px-6 py-2.5 text-white hover:bg-indigo-700"
+        />
+      </div>
+    );
+  }
 
   return (
     productArr?.length > 0 && (
@@ -229,14 +289,17 @@ const BuyNow = () => {
                     onChange={() => {}}
                   />
                 </FieldGroup>
-                <FieldGroup label="Phone Number" required>
+                <FieldGroup label="Phone Number" required error={errors.customerPhone}>
                   <Input
-                    type="number" name="phoneNumber" id="phoneNumber"
+                    type="tel" name="phoneNumber" id="phoneNumber"
                     className={inputCls(isDark, userDetail?.phoneNumber ? "cursor-not-allowed opacity-70" : "")}
                     placeholder="Phone number"
-                    value={userDetail?.phoneNumber || ""}
+                    value={customerPhone}
                     disabled={!!userDetail?.phoneNumber}
-                    onChange={() => {}}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value);
+                      if (errors.customerPhone) setErrors((prev) => ({ ...prev, customerPhone: "" }));
+                    }}
                   />
                 </FieldGroup>
               </div>
@@ -442,7 +505,11 @@ const BuyNow = () => {
                   <div key={index} className="flex gap-3">
                     <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100">
                       <img
-                        src={product?.image?.[0]}
+                        src={
+                          Array.isArray(product?.image)
+                            ? product.image[0]
+                            : product?.image || "/icons/icon-192x192.png"
+                        }
                         alt={product?.name}
                         className="w-full h-full object-cover object-top"
                       />

@@ -59,17 +59,20 @@ const ProfileSlider = ({
           onClick={() => setShowProfileSlider((prev) => !prev)}
         />
         <div className="w-full relative top-10 flex flex-col gap-5 items-center justify-normal">
-          {icons.map(({ icon: Icon, tab }, index) => (
-            <div key={index} className="relative group">
-              <Icon
-                className="text-3xl rounded-full p-1 text-white hover:text-indigo-600 cursor-pointer font-extrabold hover:bg-white"
-                onClick={() => setActiveTab(tab)}
-              />
-              <span className="absolute top-0 text-sm  left-10 bg-indigo-600 text-white font-semibold p-1 rounded hidden group-hover:block">
-                {tab}
-              </span>
-            </div>
-          ))}
+          {icons.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <div key={index} className="relative group">
+                <Icon
+                  className="text-3xl rounded-full p-1 text-white hover:text-indigo-600 cursor-pointer font-extrabold hover:bg-white"
+                  onClick={() => setActiveTab(item.tab)}
+                />
+                <span className="absolute top-0 text-sm  left-10 bg-indigo-600 text-white font-semibold p-1 rounded hidden group-hover:block">
+                  {item.tab}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         <LuLogOut

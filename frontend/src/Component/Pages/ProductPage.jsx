@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useState } from "react";
+import { useParams, Link, useLocation } from "react-router-dom";
 import axios from "axios";
 import { FaShare, FaShieldAlt, FaTruck, FaUndo } from "react-icons/fa";
 import { MdVerified } from "react-icons/md";
@@ -9,7 +9,7 @@ import ProductCard from "../Product/ProductCard";
 import { Button, Loader, ServerError } from "../../LIBS";
 import { ReviewForm, ReviewCard } from "../Review";
 import ProductImage from "../Product/ProductImage";
-import { formatNumber, socialMedia } from "../../utility/constant";
+import { formatNumber } from "../../utility/constant";
 import AddToCartButton from "../../utility/AddToCartButton";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
@@ -69,18 +69,22 @@ const ProductPage = () => {
   const [showStickyBar, setShowStickyBar] = useState(false);
   const location = useLocation();
   const message = `🚀 Exciting News! 🌟\n\nI just discovered the **${productData?.name}** and I can't stop raving about it! 🎉\n\n✨ **Why You'll Love It**:\n- Top-notch quality that speaks for itself!\n- Perfect for tech enthusiasts.\n- Limited-time offer: Don't miss out! 🕒\n\n👉 Check it out here: ${currentURL}\n\n💬 Let me know what you think, and tag your friends who need this in their lives!`;
-  const navigate = useNavigate();
   const { theme } = useTheme();
   const { authToken } = useAuth();
   const { userDetail } = useUser();
   const isDark = theme === "dark";
 
-  const handleClick = () => {
+  const handleClick = useCallback(() => {
     setIsReviewClicked((isReview) => !isReview);
-  };
+  }, []);
+
+  const handleCloseReview = useCallback(() => {
+    setIsReviewClicked(false);
+  }, []);
 
   const getProductDataById = () => {
     setIsDataFetch(false);
+    setIsError({});
     axios({
       method: "get",
       url: `${SERVER_URL}/api/product/${productId}`,
@@ -88,7 +92,7 @@ const ProductPage = () => {
       .then((response) => {
         const { data, status } = response;
         if (status === 200) {
-          setProductData(data?.product);
+          setProductData(data?.product || {});
         }
         setIsDataFetch(true);
       })
@@ -106,10 +110,18 @@ const ProductPage = () => {
   };
 
   const addToRecentlyViewed = (product) => {
-    let totalStarRating = 0;
-    product?.review?.map((review) => (totalStarRating += review?.rating));
-    let recentlyViewed =
-      JSON.parse(localStorage.getItem("recentlyViewed")) || [];
+    const reviewsList = Array.isArray(product?.review) ? product.review : [];
+    const totalStarRating = reviewsList.reduce(
+      (sum, review) => sum + (review?.rating || 0),
+      0
+    );
+    let recentlyViewed = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem("recentlyViewed") || "[]");
+      recentlyViewed = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      recentlyViewed = [];
+    }
     const modifiedProduct = {
       id: product?.id || product?._id,
       name: product?.name,
@@ -118,8 +130,10 @@ const ProductPage = () => {
       image: product?.image?.[0],
       category: product?.category,
       stock: product?.stock,
-      rating: Number(totalStarRating / product?.review?.length),
-      ratingNumber: product?.review?.length,
+      rating: reviewsList.length
+        ? Number((totalStarRating / reviewsList.length).toFixed(1))
+        : 0,
+      ratingNumber: reviewsList.length,
       mrpPrice: product?.mrpPrice,
       sellingPrice: product?.sellingPrice,
       isAddedToWislist: false,
@@ -146,9 +160,10 @@ const ProductPage = () => {
           },
         }
       );
-      setRelatedProduct(response?.data?.product);
+      setRelatedProduct(response?.data?.product || []);
     } catch (error) {
       console.error("Error fetching related products:", error);
+      setRelatedProduct([]);
     }
   };
 
@@ -167,7 +182,7 @@ const ProductPage = () => {
   }, [productData]);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, []);
+  }, [productId]);
 
   // Sticky Add-to-Cart bar scroll listener
   useEffect(() => {
@@ -239,18 +254,20 @@ const ProductPage = () => {
                       productId={productId}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-roboto px-4 py-2 rounded-lg transition-all duration-200"
                     />
-                    <Link to={"/product/buy/" + productId}>
-                      <button className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-roboto px-4 py-2 rounded-lg transition-all duration-200 flex items-center gap-1">
-                        <BsLightningChargeFill className="text-xs" />
-                        Buy Now
-                      </button>
+                    <Link
+                      to={"/product/buy/" + productId}
+                      className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-roboto px-4 py-2 rounded-lg transition-all duration-200 flex items-center gap-1"
+                    >
+                      <BsLightningChargeFill className="text-xs" />
+                      Buy Now
                     </Link>
                   </div>
                 ) : (
-                  <Link to={`/login?redirect=${encodeURIComponent(location?.pathname)}`}>
-                    <button className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-roboto px-4 py-2 rounded-lg transition-all duration-200">
-                      Login to Buy
-                    </button>
+                  <Link
+                    to={`/login?redirect=${encodeURIComponent(location?.pathname)}`}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-roboto px-4 py-2 rounded-lg transition-all duration-200"
+                  >
+                    Login to Buy
                   </Link>
                 )
               ) : (
@@ -361,31 +378,33 @@ const ProductPage = () => {
                         ${isDark ? "text-indigo-400 hover:bg-indigo-900/30 border-indigo-500" : ""}
                       `}
                     />
-                    <Link to={"/product/buy/" + productId} className="flex-1">
-                      <button className="
-                        w-full py-3 rounded-xl font-roboto font-semibold text-base
+                    <Link
+                      to={"/product/buy/" + productId}
+                      className="
+                        flex-1 w-full py-3 rounded-xl font-roboto font-semibold text-base
                         bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800
                         text-white flex items-center justify-center gap-2
                         shadow-md hover:shadow-indigo-200 transition-all duration-200
                         hover:scale-[1.02] active:scale-100
-                      ">
-                        <BsLightningChargeFill />
-                        Buy Now
-                      </button>
+                      "
+                    >
+                      <BsLightningChargeFill />
+                      Buy Now
                     </Link>
                   </div>
                 ) : null
               ) : (
-                <Link to={`/login?redirect=${encodeURIComponent(location?.pathname)}`} className="w-full">
-                  <button className="
+                <Link
+                  to={`/login?redirect=${encodeURIComponent(location?.pathname)}`}
+                  className="
                     w-full py-3 rounded-xl font-roboto font-semibold text-base
                     bg-indigo-600 hover:bg-indigo-700 text-white
                     flex items-center justify-center gap-2
                     shadow-md transition-all duration-200 hover:scale-[1.02]
-                  ">
-                    <FiShoppingCart />
-                    Login to Buy
-                  </button>
+                  "
+                >
+                  <FiShoppingCart />
+                  Login to Buy
                 </Link>
               )}
             </div>
@@ -461,7 +480,7 @@ const ProductPage = () => {
         </div>
 
         {/* ── Product Description ────────────────────────────────────────────── */}
-        <div className={`mx-auto max-w-7xl px-5 py-6 rounded-2xl mx-3 my-4
+        <div className={`mx-auto max-w-7xl px-5 py-6 rounded-2xl my-4
           ${isDark ? "bg-gray-800/40 border border-gray-700" : "bg-gray-50 border border-gray-200"}`}
         >
           <h2 className={`text-xl font-bold font-roboto mb-3 ${isDark ? "text-white" : "text-gray-900"}`}>
@@ -554,7 +573,7 @@ const ProductPage = () => {
         {/* ── Review Popup ───────────────────────────────────────────────────── */}
         {isReviewClicked && (
           <ReviewForm
-            onClose={handleClick}
+            onClose={handleCloseReview}
             productId={productData?.["_id"]}
             setIsRefreshClicked={setIsRefreshClicked}
             userDetail={userDetail}

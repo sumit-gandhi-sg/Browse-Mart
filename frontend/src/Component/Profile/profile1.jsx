@@ -214,10 +214,12 @@ export const ProfileOverviewPage = () => {
         data: profileForm,
       });
 
-      setUserDetail((prev) => ({
-        ...prev,
-        ...response?.data?.updatedUser,
-      }));
+      if (response?.data?.updatedUser) {
+        setUserDetail((prev) => ({
+          ...prev,
+          ...response.data.updatedUser,
+        }));
+      }
       setIsEditing(false);
     } catch (error) {
       const { data, status } = error?.response || {};
@@ -256,10 +258,12 @@ export const ProfileOverviewPage = () => {
         },
       });
 
-      setUserDetail((prev) => ({
-        ...prev,
-        shippingAddress: response?.data?.shippingAddress,
-      }));
+      if (response?.data?.shippingAddress) {
+        setUserDetail((prev) => ({
+          ...prev,
+          shippingAddress: response.data.shippingAddress,
+        }));
+      }
       setIsShippingEditing(false);
     } catch (error) {
       const { data, status } = error?.response || {};
@@ -338,18 +342,33 @@ export const ProfileOverviewPage = () => {
           theme === "dark" ? "bg-gray-800" : "bg-white"
         }`}
       >
-        <InputField
-          label="First Name"
-          value={firstName}
-          theme={theme}
-          editable={false}
-        />
-        <InputField
-          label="Last Name"
-          value={lastName}
-          theme={theme}
-          editable={false}
-        />
+        {isEditing ? (
+          <div className="small-device:col-span-2">
+            <InputField
+              label="Full Name"
+              value={profileForm?.name}
+              theme={theme}
+              editable={true}
+              name="name"
+              onChange={handleChange}
+            />
+          </div>
+        ) : (
+          <>
+            <InputField
+              label="First Name"
+              value={firstName}
+              theme={theme}
+              editable={false}
+            />
+            <InputField
+              label="Last Name"
+              value={lastName}
+              theme={theme}
+              editable={false}
+            />
+          </>
+        )}
         <InputField
           label="Email"
           value={profileForm?.email}
@@ -518,7 +537,7 @@ export const ProfileOverviewPage = () => {
   );
 };
 
-export const ProfileOrdersPage = () => <OrdersContainer />;
+export const ProfileOrdersPage = () => <OrdersContainer embedded={true} />;
 
 export const ProfileSecurityPage = () => {
   const { theme } = useTheme();
@@ -727,7 +746,6 @@ export const ProfileSecurityPage = () => {
                 loading={isSettingPassword}
                 disabled={isSettingPassword}
                 className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-                onClick={handleSetPassword}
               />
             </div>
           </form>
@@ -795,7 +813,6 @@ export const ProfileSecurityPage = () => {
                 loading={isChangingPassword}
                 disabled={isChangingPassword}
                 className="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-                onClick={handleChangePassword}
               />
             </div>
           </form>

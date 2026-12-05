@@ -14,7 +14,6 @@ const ReviewForm = ({
   onClose,
   productId,
   setIsRefreshClicked,
-  userDetail,
   authToken,
 }) => {
   const { theme } = useTheme();
@@ -46,7 +45,7 @@ const ReviewForm = ({
         Authorization: `Bearer ${authToken}`,
       },
     })
-      .then((response) => {
+      .then(() => {
         setIsReviewUploading(false);
         onClose();
         swalWithCustomConfiguration
@@ -59,25 +58,34 @@ const ReviewForm = ({
       })
       .catch((error) => {
         setIsReviewUploading(false);
-        console.log(error);
-        alert("Failed to submit review!");
+        swalWithCustomConfiguration.fire({
+          title: "Error!",
+          text: error?.response?.data?.message || "Failed to submit review!",
+          icon: "error",
+        });
       });
   };
 
   // handling Inputs
   const handleInput = (e) => {
     const { name, value } = e.target;
-    setReviewData({ ...reviewData, [name]: value });
-    if (value === undefined || value === "")
-      setError({ ...error, [name]: `${[name]} is required`, isError: true });
-    else setError({ ...error, [name]: "", isError: false });
+    setReviewData((prev) => ({ ...prev, [name]: value }));
+    if (!value || !value.trim()) {
+      setError((prev) => ({ ...prev, [name]: `${name} is required` }));
+    } else {
+      setError((prev) => ({ ...prev, [name]: "" }));
+    }
   };
 
   // for handling Submit
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log(e.target);
-    if (error.isError) return;
+    const titleErr = !reviewData.title?.trim() ? "title is required" : "";
+    const messageErr = !reviewData.message?.trim() ? "message is required" : "";
+    if (!reviewData.rating || titleErr || messageErr) {
+      setError({ isError: true, title: titleErr, message: messageErr });
+      return;
+    }
     submitReview();
   };
 
@@ -239,6 +247,7 @@ const ReviewForm = ({
 
         {/* ── Submit Button ────────────────────────────────────────────── */}
         <Button
+          type="submit"
           btntext={isReviewUploading ? "Submitting..." : "Submit Review"}
           className={`
             w-full py-3 rounded-xl font-roboto font-semibold text-base

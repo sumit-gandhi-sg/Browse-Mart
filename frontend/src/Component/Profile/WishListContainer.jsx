@@ -45,7 +45,7 @@ const WishListItem = ({ product, authToken, onRemove }) => {
         }
       );
 
-      const removed = response?.status === 200 ? response?.data?.isRemoved !== false : true;
+      const removed = response?.data?.isRemoved ?? response?.status === 200;
       if (removed) {
         onRemove(productId);
         customToast(theme).fire({
@@ -78,7 +78,11 @@ const WishListItem = ({ product, authToken, onRemove }) => {
           }`}
         >
           <img
-            src={product?.image || ""}
+            src={
+              Array.isArray(product?.image)
+                ? product.image[0]
+                : product?.image || "/icons/icon-192x192.png"
+            }
             alt={product?.name || "Wishlist product"}
             className="h-full w-full object-cover object-top"
           />

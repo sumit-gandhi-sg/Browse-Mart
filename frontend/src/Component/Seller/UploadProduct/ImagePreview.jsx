@@ -1,8 +1,26 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { FiChevronLeft, FiChevronRight, FiTrash2 } from "react-icons/fi";
 
 const ImagePreview = ({ image, onRemove }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+
+  const previewUrls = useMemo(
+    () =>
+      (image || []).map((item) =>
+        typeof item === "string" ? item : URL.createObjectURL(item)
+      ),
+    [image]
+  );
+
+  useEffect(() => {
+    return () => {
+      previewUrls.forEach((url, idx) => {
+        if (typeof image?.[idx] !== "string" && url.startsWith("blob:")) {
+          URL.revokeObjectURL(url);
+        }
+      });
+    };
+  }, [previewUrls, image]);
 
   const handlePrev = (e) => {
     e.preventDefault();
@@ -34,13 +52,14 @@ const ImagePreview = ({ image, onRemove }) => {
       {/* Main Large Preview Area */}
       <div className="relative w-full h-[280px] bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden shadow-inner group border border-gray-200 dark:border-gray-700">
         <img
-          src={typeof image[safeIndex] === 'string' ? image[safeIndex] : URL.createObjectURL(image[safeIndex])}
+          src={previewUrls[safeIndex]}
           className="w-full h-full object-contain transition-transform duration-300"
           alt="Product Preview"
         />
 
         {/* Delete Button overlaid top-left */}
         <button
+          type="button"
           onClick={handleDelete}
           title="Remove this image"
           className="absolute top-3 left-3 bg-red-500/90 text-white p-2 rounded-lg shadow-md backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600 hover:scale-105 active:scale-95"
@@ -52,6 +71,7 @@ const ImagePreview = ({ image, onRemove }) => {
         {image.length > 1 && (
           <>
             <button
+              type="button"
               onClick={handlePrev}
               disabled={safeIndex === 0}
               className={`absolute left-2 top-1/2 -translate-y-1/2 p-2 rounded-full backdrop-blur-md shadow-md transition-all ${
@@ -63,6 +83,7 @@ const ImagePreview = ({ image, onRemove }) => {
               <FiChevronLeft size={24} />
             </button>
             <button
+              type="button"
               onClick={handleNext}
               disabled={safeIndex === image.length - 1}
               className={`absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full backdrop-blur-md shadow-md transition-all ${
@@ -100,7 +121,7 @@ const ImagePreview = ({ image, onRemove }) => {
               }`}
             >
               <img
-                src={typeof file === 'string' ? file : URL.createObjectURL(file)}
+                src={previewUrls[idx]}
                 alt={`Thumbnail ${idx}`}
                 className="w-full h-full object-cover"
               />

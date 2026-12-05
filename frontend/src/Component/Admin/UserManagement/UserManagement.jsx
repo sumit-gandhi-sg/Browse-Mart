@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../../Context/authContext";
 import { useTheme } from "../../../Context/themeContext";
+import { swalWithCustomConfiguration } from "../../../utility/constant";
 import { MdBlock, MdCheckCircle, MdSearch } from "react-icons/md";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -19,12 +20,12 @@ const UserManagement = () => {
     try {
       setLoading(true);
       const { data } = await axios.get(
-        `${SERVER_URL}/api/admin/users?page=${page}&limit=10&search=${searchTerm}`,
+        `${SERVER_URL}/api/admin/users?page=${page}&limit=10&search=${encodeURIComponent(searchTerm)}`,
         { headers: { Authorization: `Bearer ${authToken}` } }
       );
       if (data.success) {
-        setUsers(data.users);
-        setTotalPages(data.totalPages);
+        setUsers(data.users || []);
+        setTotalPages(data.totalPages || 1);
       }
     } catch (err) {
       console.error("Failed to fetch users", err);
@@ -44,14 +45,26 @@ const UserManagement = () => {
 
   const toggleUserStatus = async (userId, currentStatus, userType) => {
     if (userType === "admin") {
-      alert("System Administrators cannot be suspended.");
+      await swalWithCustomConfiguration.fire(
+        "Action Not Allowed",
+        "System Administrators cannot be suspended.",
+        "warning"
+      );
       return;
     }
 
     const newStatus = currentStatus === "blocked" ? "active" : "blocked";
-    const confirmMsg = `Are you sure you want to ${newStatus === "blocked" ? "SUSPEND" : "RESTORE"} this user?`;
-    
-    if (window.confirm(confirmMsg)) {
+    const result = await swalWithCustomConfiguration.fire({
+      title: `${newStatus === "blocked" ? "Suspend" : "Restore"} User?`,
+      text: `Are you sure you want to ${newStatus === "blocked" ? "suspend" : "restore"} this user?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: newStatus === "blocked" ? "Suspend" : "Restore",
+      cancelButtonText: "Cancel",
+      reverseButtons: true,
+    });
+
+    if (result.isConfirmed) {
       try {
         const { data } = await axios.patch(
           `${SERVER_URL}/api/admin/users/${userId}/status`,
@@ -59,10 +72,16 @@ const UserManagement = () => {
           { headers: { Authorization: `Bearer ${authToken}` } }
         );
         if (data.success) {
-          setUsers(users.map((u) => (u._id === userId ? { ...u, status: newStatus } : u)));
+          setUsers((prev) =>
+            prev.map((u) => (u._id === userId ? { ...u, status: newStatus } : u))
+          );
         }
       } catch (err) {
-        alert(err?.response?.data?.message || "Failed to update status.");
+        await swalWithCustomConfiguration.fire(
+          "Error",
+          err?.response?.data?.message || "Failed to update status.",
+          "error"
+        );
       }
     }
   };

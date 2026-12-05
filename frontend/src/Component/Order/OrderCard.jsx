@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button } from "../../LIBS";
 import { Link } from "react-router-dom";
-import { formatNumber, months } from "../../utility/constant";
+import { formatNumber } from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 
 const getStatusClasses = (status, theme) => {
@@ -101,11 +101,11 @@ const OrderCard = ({ order }) => {
             </span>
 
             <div className="flex flex-col gap-2 small-device:flex-row">
-              <Link to={`/order/${order?.orderId || order?._id || order?.id}`}>
-                <Button
-                  btntext="View Order"
-                  className="w-full small-device:w-auto min-w-[110px] whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
-                />
+              <Link
+                to={`/order/${order?.orderId || order?._id || order?.id}`}
+                className="inline-flex items-center justify-center w-full small-device:w-auto min-w-[110px] whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 transition-all duration-300 font-roboto"
+              >
+                View Order
               </Link>
               <Button
                 btntext="View Invoice"
@@ -145,7 +145,11 @@ const OrderCard = ({ order }) => {
           >
             <div className="flex flex-col gap-4 small-device:flex-row">
               <img
-                src={item?.productImage}
+                src={
+                  Array.isArray(item?.productImage)
+                    ? item.productImage[0]
+                    : item?.productImage || "/icons/icon-192x192.png"
+                }
                 className="h-24 w-24 rounded-xl object-cover small-device:h-28 small-device:w-28"
                 alt={item?.productName}
               />
@@ -231,29 +235,25 @@ const OrderCard = ({ order }) => {
                   <div className="flex items-center gap-3">
                     <Link
                       to={`/product/${item?.productId || item?.id || item?._id}`}
+                      className={`inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-300 font-roboto ${
+                        theme === "dark"
+                          ? "text-indigo-300 hover:bg-indigo-500/10"
+                          : "text-indigo-600 hover:bg-indigo-50"
+                      }`}
                     >
-                      <Button
-                        btntext="View Product"
-                        className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-                          theme === "dark"
-                            ? "text-indigo-300 hover:bg-indigo-500/10"
-                            : "text-indigo-600 hover:bg-indigo-50"
-                        }`}
-                      />
+                      View Product
                     </Link>
                     <Link
                       to={`/product/buy/${
                         item?.productId || item?.id || item?._id
                       }`}
+                      className={`inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-300 font-roboto ${
+                        theme === "dark"
+                          ? "text-indigo-300 hover:bg-indigo-500/10"
+                          : "text-indigo-600 hover:bg-indigo-50"
+                      }`}
                     >
-                      <Button
-                        btntext="Buy Again"
-                        className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-                          theme === "dark"
-                            ? "text-indigo-300 hover:bg-indigo-500/10"
-                            : "text-indigo-600 hover:bg-indigo-50"
-                        }`}
-                      />
+                      Buy Again
                     </Link>
                   </div>
                 </div>

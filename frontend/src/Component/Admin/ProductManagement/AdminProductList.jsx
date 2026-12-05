@@ -19,12 +19,12 @@ const AdminProductList = () => {
     try {
       setLoading(true);
       const { data } = await axios.get(
-        `${SERVER_URL}/api/admin/products?page=${page}&limit=10&search=${searchTerm}`,
+        `${SERVER_URL}/api/admin/products?page=${page}&limit=10&search=${encodeURIComponent(searchTerm)}`,
         { headers: { Authorization: `Bearer ${authToken}` } }
       );
       if (data.success) {
-        setProducts(data.products);
-        setTotalPages(data.totalPages);
+        setProducts(data.products || []);
+        setTotalPages(data.totalPages || 1);
       }
     } catch (err) {
       console.error("Failed to fetch products", err);
@@ -84,7 +84,7 @@ const AdminProductList = () => {
               products.map((t) => (
                 <tr key={t._id} className={`${theme === 'dark' ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50/50'} transition-colors`}>
                   <td className="p-4">
-                    <img src={t.image?.[0] || 'https://via.placeholder.com/64'} alt={t.name} className={`w-14 h-14 object-cover rounded-lg border ${theme === 'dark' ? 'border-gray-700 bg-gray-900' : 'border-gray-200 bg-white'}`} />
+                    <img src={t.image?.[0] || "/icons/icon-192x192.png"} alt={t.name} className={`w-14 h-14 object-cover rounded-lg border ${theme === 'dark' ? 'border-gray-700 bg-gray-900' : 'border-gray-200 bg-white'}`} />
                   </td>
                   <td className="p-4">
                     <div className={`font-bold max-w-xs truncate ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`} title={t.name}>{t.name}</div>

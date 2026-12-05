@@ -28,6 +28,7 @@ const OrdersContainer = ({ embedded = false }) => {
     .filter((page) => page <= Math.min(totalPages, currentPage + 1));
 
   const getAllOrders = () => {
+    setError(null);
     setIsOrdersFetching(true);
     axios({
       method: "POST",
@@ -42,7 +43,7 @@ const OrdersContainer = ({ embedded = false }) => {
       .then((response) => {
         const { data, status } = response;
         if (status === 200) {
-          setOrdersArr(data?.ordersArr);
+          setOrdersArr(data?.ordersArr || []);
           setTotalPages(data?.totalPages || 1);
           setOrderCount(data?.totalOrders || 0);
           setOrderRange({
@@ -65,16 +66,17 @@ const OrdersContainer = ({ embedded = false }) => {
   };
   useEffect(() => {
     if (!authToken) {
-      navigate(`/login? redirect=${encodeURIComponent(location?.pathname)}`);
+      navigate(`/login?redirect=${encodeURIComponent(location?.pathname)}`);
     } else {
       getAllOrders();
     }
-    // <Navigate to={"/login?redirect-from=order"} />;
-  }, [authToken, currentPage]);
+  }, [authToken, currentPage, navigate, location?.pathname]);
 
   useEffect(() => {
-    window.scrollTo(0, 0); // Scroll to the top on component mount
-  }, [currentPage]);
+    if (!embedded) {
+      window.scrollTo(0, 0);
+    }
+  }, [currentPage, embedded]);
 
   if (isOrdersFetching) {
     return <Loader />;
@@ -109,13 +111,8 @@ const OrdersContainer = ({ embedded = false }) => {
         >
           <h2 className=" font-roboto text-2xl font-bold">Order History</h2>
           <div className="grid grid-cols-1 gap-4">
-            {ordersArr?.map((order, index) => (
-              // <Link
-              //   to={`/order/${order?._id || order?.id}`}
-              //   key={order?._id || order?.id}
-              // >
-              <OrderCard order={order} key={order?._id || order?.id} />
-              // </Link>
+            {ordersArr?.map((order, idx) => (
+              <OrderCard order={order} key={order?.orderId || order?._id || order?.id || idx} />
             ))}
           </div>
 

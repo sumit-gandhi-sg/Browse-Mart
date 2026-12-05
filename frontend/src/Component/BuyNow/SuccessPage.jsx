@@ -8,7 +8,7 @@ const SuccessPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { theme } = useTheme();
-  const orderIds = location?.state || [];
+  const orderIds = Array.isArray(location?.state) ? location.state : [];
 
   useEffect(() => {
     if (!orderIds.length) {
@@ -69,21 +69,20 @@ const SuccessPage = () => {
 
           {/* ACTION BUTTONS */}
           <div className="flex flex-col tablet:flex-row gap-4 w-full mt-2">
-            <Link 
+            <Link
               to={`/order${orderIds?.length === 1 ? `/${orderIds[0]}` : "s"}`}
-              className="flex-1"
+              className={`flex-1 w-full flex items-center justify-center gap-3 font-bold py-4 px-6 rounded-xl border-2 transition-all duration-300 ${theme === "dark" ? "bg-transparent border-gray-700 text-white hover:bg-gray-800" : "bg-white border-gray-300 text-gray-800 hover:bg-gray-100 hover:border-gray-400"}`}
             >
-              <button className={`w-full flex items-center justify-center gap-3 font-bold py-4 px-6 rounded-xl border-2 transition-all duration-300 ${theme === "dark" ? "bg-transparent border-gray-700 text-white hover:bg-gray-800" : "bg-white border-gray-300 text-gray-800 hover:bg-gray-100 hover:border-gray-400"}`}>
-                <FaFileInvoice className="text-xl" />
-                {orderIds?.length > 1 ? "View All Orders" : "View Order Details"}
-              </button>
+              <FaFileInvoice className="text-xl" />
+              {orderIds?.length > 1 ? "View All Orders" : "View Order Details"}
             </Link>
-            
-            <Link to="/" className="flex-1">
-              <button className="w-full h-full flex items-center justify-center gap-3 font-bold py-4 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 transition-all duration-300 border-2 border-indigo-600">
-                <FaShoppingBag className="text-xl" />
-                Continue Shopping <FaArrowRight className="ml-1" />
-              </button>
+
+            <Link
+              to="/"
+              className="flex-1 w-full flex items-center justify-center gap-3 font-bold py-4 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 transition-all duration-300 border-2 border-indigo-600"
+            >
+              <FaShoppingBag className="text-xl" />
+              Continue Shopping <FaArrowRight className="ml-1" />
             </Link>
           </div>
         </div>

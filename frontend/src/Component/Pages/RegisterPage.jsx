@@ -7,19 +7,21 @@ import { FaEyeSlash, FaEye, FaFingerprint, FaLock } from "react-icons/fa";
 import axios from "axios";
 import { BiLoaderAlt } from "react-icons/bi";
 import { useAuth } from "../../Context/authContext";
+import { useUser } from "../../Context/userContext";
 import { customToast } from "../../utility/constant";
 import GoogleLoginButton from "./GoogleLoginButton";
 import { startRegistration } from "@simplewebauthn/browser";
 import { usePasskeySupport } from "../../hooks/usePasskeySupport";
 
-const RegisterPage = ({ userDetail }) => {
+const RegisterPage = () => {
   const SERVER_URL = import.meta.env.VITE_SERVER_URL;
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useTheme();
   const { authToken, setAuthToken } = useAuth();
-  const { supportsWebAuthn, platformCopy } = usePasskeySupport();
+  const { userDetail } = useUser();
+  const { platformCopy } = usePasskeySupport();
 
   const [registrationMode, setRegistrationMode] = useState("passkey"); // "passkey" | "password"
   const [isProcessing, setIsProcessing] = useState(false);
@@ -45,7 +47,6 @@ const RegisterPage = ({ userDetail }) => {
   const [errorMessage, setErrorMessage] = useState("");
   const [step, setStep] = useState(1); // 1: Form, 2: Registration OTP (password flow), 3: Recovery Email Verification (passkey flow)
   const [recoveryEmail, setRecoveryEmail] = useState("");
-  const [recoveryOtp, setRecoveryOtp] = useState("");
   const [recoveryProcessing, setRecoveryProcessing] = useState(false);
 
   const [error, setError] = useState({
@@ -62,7 +63,11 @@ const RegisterPage = ({ userDetail }) => {
     confirmPassword: false,
   });
 
-  const redirect = new URLSearchParams(location?.search)?.get("redirect");
+  const rawRedirect = new URLSearchParams(location?.search)?.get("redirect");
+  const redirect =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/";
 
   const passwordToggle = (field) => {
     setIsPasswordShow((prev) => ({
@@ -199,23 +204,35 @@ const RegisterPage = ({ userDetail }) => {
 
   // Verify Recovery Email in Step 3
   const handleVerifyRecoveryEmail = async (otpToVerify) => {
+    if (!otpToVerify || otpToVerify.length < 6) {
+      setErrorMessage("OTP must be 6 digits");
+      return;
+    }
     setRecoveryProcessing(true);
     setErrorMessage("");
     try {
+      const token = authToken || localStorage.getItem("AuthToken");
       const response = await axios.post(
-        `${SERVER_URL}/api/auth/email-verification`,
+        `${SERVER_URL}/api/webauthn/recovery-email/verify`,
         {
           otp: otpToVerify,
           email: recoveryEmail,
-        }
+        },
+        token
+          ? { headers: { Authorization: `Bearer ${token}` } }
+          : undefined
       );
 
-      if (response.status === 201 || response.data?.success) {
+      if (
+        response.status === 200 ||
+        response.status === 201 ||
+        response.data?.success
+      ) {
         customToast(theme).fire({
           icon: "success",
           title: "Recovery Email Verified!",
         });
-        navigate(redirect ? `${redirect}` : "/");
+        navigate(redirect);
       }
     } catch (err) {
       setErrorMessage(
@@ -228,7 +245,7 @@ const RegisterPage = ({ userDetail }) => {
 
   // Skip Recovery Email Verification
   const handleAcknowledgeAndProceed = () => {
-    navigate(redirect ? `${redirect}` : "/");
+    navigate(redirect);
   };
 
   // --- Password Registration ---
@@ -282,10 +299,13 @@ const RegisterPage = ({ userDetail }) => {
       headers: { "Content-Type": "application/json; charset=UTF-8" },
     })
       .then((response) => {
-        if (response.status === 201) {
-          localStorage.setItem("AuthToken", response?.data?.authToken);
-          setAuthToken(response?.data?.authToken);
-          navigate(redirect ? `${redirect}` : "/");
+        if (response.status === 200 || response.status === 201) {
+          const token = response?.data?.authToken || response?.data?.AuthToken;
+          if (token) {
+            localStorage.setItem("AuthToken", token);
+            setAuthToken(token);
+          }
+          navigate(redirect);
         }
       })
       .catch((error) => {
@@ -306,7 +326,10 @@ const RegisterPage = ({ userDetail }) => {
     axios({
       method: "POST",
       url: `${SERVER_URL}/api/auth/resend-otp`,
-      data: { email: emailToUse },
+      data: {
+        email: emailToUse,
+        ...(step === 3 ? { purpose: "recovery_email" } : {}),
+      },
       headers: { "Content-Type": "application/json; charset=UTF-8" },
     })
       .then((response) => {
@@ -702,9 +725,9 @@ const RegisterPage = ({ userDetail }) => {
                   )}
 
                   <Button
+                    type="submit"
                     btntext={isProcessing ? "Please wait..." : "Create Account with Password"}
                     className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-white"
-                    onClick={handleSubmit}
                     icon={
                       isProcessing ? (
                         <BiLoaderAlt className="h-5 w-5 animate-spin" />

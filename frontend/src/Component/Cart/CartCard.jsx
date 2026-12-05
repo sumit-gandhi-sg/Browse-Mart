@@ -26,11 +26,11 @@ const CartCard = ({ product, authToken, setCartItem }) => {
       const res = await axios({
         method: "POST",
         url: `${SERVER_URL}/api/user/update-cart`,
-        data: { productId: product?.id, quantity: newQuantity },
+        data: { productId: product?.id || product?._id, quantity: newQuantity },
         headers: { Authorization: `Bearer ${authToken}` },
       });
 
-      setCartCount(res?.data?.cartCount);
+      setCartCount(res?.data?.cartCount ?? 0);
 
       if (newQuantity <= 0) {
         setCartItem((prev) =>
@@ -94,7 +94,11 @@ const CartCard = ({ product, authToken, setCartItem }) => {
             }`}
           >
             <img
-              src={product?.image || ""}
+              src={
+                Array.isArray(product?.image)
+                  ? product.image[0]
+                  : product?.image || "/icons/icon-192x192.png"
+              }
               alt={product?.name || ""}
               className="h-full w-full object-cover object-top"
             />
