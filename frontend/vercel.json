@@ -10,15 +10,6 @@
       ]
     },
     {
-      "source": "/(sw\\.js|workbox-.*\\.js|manifest\\.json)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
-        }
-      ]
-    },
-    {
       "source": "/assets/(.*)",
       "headers": [
         {
@@ -30,7 +21,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|sw\\.js|workbox-|manifest\\.json|sw-push\\.js|.*\\..*).*)",
+      "source": "/((?!assets/|icons/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]

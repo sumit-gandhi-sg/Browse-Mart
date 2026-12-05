@@ -7,7 +7,17 @@ import { ThemeProvider } from "./Context/themeContext.jsx";
 import { AuthProvider } from "./Context/authContext.jsx";
 import { UserProvider } from "./Context/userContext.jsx";
 import { CategoryProvider } from "./Context/categoryContext.jsx";
-// import PwaManager from "./Component/PWA/PwaManager.jsx";
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => {
+      registrations.forEach((registration) => {
+        registration.unregister();
+      });
+    })
+    .catch(() => {});
+}
 
 window.addEventListener("vite:preloadError", (event) => {
   const key = `browsemart:preload-reload:${window.location.pathname}`;
@@ -22,8 +32,6 @@ window.addEventListener("vite:preloadError", (event) => {
   }
 });
 
-
-
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ThemeProvider>
@@ -32,7 +40,6 @@ createRoot(document.getElementById("root")).render(
           <CartProvider>
             <CategoryProvider>
               <App />
-              {/* <PwaManager /> */}
             </CategoryProvider>
           </CartProvider>
         </UserProvider>
