@@ -1,8 +1,17 @@
 import { FaWhatsapp, FaLinkedin } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
 import axios from "axios";
-import Swal from "sweetalert2";
-import "sweetalert2/dist/sweetalert2.min.css"; // Ensure you import styles
+
+let swalPromise = null;
+const loadSwal = async () => {
+  if (!swalPromise) {
+    swalPromise = Promise.all([
+      import("sweetalert2"),
+      import("sweetalert2/dist/sweetalert2.min.css"),
+    ]).then(([mod]) => mod.default);
+  }
+  return swalPromise;
+};
 const LOCATION_SERVER_URL = import.meta.env.VITE_LOCATION_FETCHING_SERVER_URL;
 const LOCATION_API = import.meta.env.VITE_LOCATION_FETCHING_API_KEY;
 // export const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -571,7 +580,8 @@ export const getAllCountry = async () => {
 };
 
 export const swalWithCustomConfiguration = {
-  fire: (...args) => {
+  fire: async (...args) => {
+    const Swal = await loadSwal();
     const resolvedTheme =
       typeof window !== "undefined"
         ? localStorage.getItem("theme") || "light"
@@ -637,17 +647,22 @@ export const swalWithCustomConfiguration = {
   },
 };
 
-export const Toast = Swal.mixin({
-  toast: true,
-  position: "top-end",
-  showConfirmButton: false,
-  timer: 2000,
-  timerProgressBar: true,
-  didOpen: (toast) => {
-    toast.onmouseenter = Swal.stopTimer;
-    toast.onmouseleave = Swal.resumeTimer;
+export const Toast = {
+  fire: async (options) => {
+    const Swal = await loadSwal();
+    return Swal.mixin({
+      toast: true,
+      position: "top-end",
+      showConfirmButton: false,
+      timer: 2000,
+      timerProgressBar: true,
+      didOpen: (toast) => {
+        toast.onmouseenter = Swal.stopTimer;
+        toast.onmouseleave = Swal.resumeTimer;
+      },
+    }).fire(options);
   },
-});
+};
 
 export const customToast = (theme) => {
   const resolvedTheme =
@@ -657,30 +672,35 @@ export const customToast = (theme) => {
       : "light");
   const isDark = resolvedTheme === "dark";
 
-  return Swal.mixin({
-    toast: true,
-    position: "top-end",
-    showConfirmButton: false,
-    timer: 2000,
-    timerProgressBar: true,
-    background: "transparent",
-    color: isDark ? "#f9fafb" : "#111827",
-    showClass: {
-      popup: "swal-toast-enter",
+  return {
+    fire: async (options) => {
+      const Swal = await loadSwal();
+      return Swal.mixin({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: true,
+        background: "transparent",
+        color: isDark ? "#f9fafb" : "#111827",
+        showClass: {
+          popup: "swal-toast-enter",
+        },
+        hideClass: {
+          popup: "swal-toast-leave",
+        },
+        customClass: {
+          popup: `swal-toast-popup ${isDark ? "swal-theme-dark" : "swal-theme-light"}`,
+          title: "swal-toast-title",
+          htmlContainer: "swal-toast-content",
+        },
+        didOpen: (toast) => {
+          toast.onmouseenter = Swal.stopTimer;
+          toast.onmouseleave = Swal.resumeTimer;
+        },
+      }).fire(options);
     },
-    hideClass: {
-      popup: "swal-toast-leave",
-    },
-    customClass: {
-      popup: `swal-toast-popup ${isDark ? "swal-theme-dark" : "swal-theme-light"}`,
-      title: "swal-toast-title",
-      htmlContainer: "swal-toast-content",
-    },
-    didOpen: (toast) => {
-      toast.onmouseenter = Swal.stopTimer;
-      toast.onmouseleave = Swal.resumeTimer;
-    },
-  });
+  };
 };
 
 // export const customToast = (theme) => {
@@ -812,29 +832,32 @@ export const addressInputField = [
 //   });
 // };
 
-export const swalCustomConfiguration = (theme) => {
-  return Swal.mixin({
-    customClass: {
-      popup:
-        theme === "dark" ? "bg-gray-800 text-white" : "bg-white text-gray-900",
-      title: theme === "dark" ? "text-white" : "text-gray-900",
-      htmlContainer: theme === "dark" ? "text-gray-300" : "text-gray-700",
-      confirmButton:
-        theme === "dark"
-          ? "bg-blue-600 text-white hover:bg-blue-500"
-          : "bg-blue-500 text-white hover:bg-blue-400",
-      denyButton:
-        theme === "dark"
-          ? "bg-gray-600 text-white hover:bg-gray-500"
-          : "bg-gray-300 text-gray-900 hover:bg-gray-200",
-      cancelButton:
-        theme === "dark"
-          ? "bg-red-600 text-white hover:bg-red-500"
-          : "bg-red-500 text-white hover:bg-red-400",
-    },
-    buttonsStyling: false, // Disable default styling to apply Tailwind classes
-  });
-};
+export const swalCustomConfiguration = (theme) => ({
+  fire: async (...args) => {
+    const Swal = await loadSwal();
+    return Swal.mixin({
+      customClass: {
+        popup:
+          theme === "dark" ? "bg-gray-800 text-white" : "bg-white text-gray-900",
+        title: theme === "dark" ? "text-white" : "text-gray-900",
+        htmlContainer: theme === "dark" ? "text-gray-300" : "text-gray-700",
+        confirmButton:
+          theme === "dark"
+            ? "bg-blue-600 text-white hover:bg-blue-500"
+            : "bg-blue-500 text-white hover:bg-blue-400",
+        denyButton:
+          theme === "dark"
+            ? "bg-gray-600 text-white hover:bg-gray-500"
+            : "bg-gray-300 text-gray-900 hover:bg-gray-200",
+        cancelButton:
+          theme === "dark"
+            ? "bg-red-600 text-white hover:bg-red-500"
+            : "bg-red-500 text-white hover:bg-red-400",
+      },
+      buttonsStyling: false, // Disable default styling to apply Tailwind classes
+    }).fire(...args);
+  },
+});
 
 // export const swalWithCustomConfiguration = (theme) => {
 //   return Swal.mixin({

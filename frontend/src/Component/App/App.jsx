@@ -10,7 +10,8 @@ import { ConsumerRoutes, SellerRoutes, AdminRoutes, ProtectedRoute } from "../..
 import { lazyWithRetry } from "../../utility/lazyWithRetry";
 import RouteErrorBoundary from "./RouteErrorBoundary";
 
-const AppLayout = lazyWithRetry(() => import("../AppLayout/AppLayout"));
+import AppLayout from "../AppLayout/AppLayout";
+
 const Login = lazyWithRetry(() => import("../Pages/Login"));
 const RegisterPage = lazyWithRetry(() => import("../Pages/RegisterPage"));
 const ForgetPasswordPage = lazyWithRetry(() => import("../Pages/ForgetPasswordPage"));
@@ -20,14 +21,6 @@ const PasskeyCancelRecoveryPage = lazyWithRetry(() =>
   import("../Pages/PasskeyCancelRecoveryPage")
 );
 const Profile1 = lazyWithRetry(() => import("../Profile/profile1"));
-const ProfileIndexRedirect = lazyWithRetry(
-  () => import("../Profile/profile1"),
-  "ProfileIndexRedirect"
-);
-const ProfileOrdersPage = lazyWithRetry(
-  () => import("../Profile/profile1"),
-  "ProfileOrdersPage"
-);
 const ProfileOverviewPage = lazyWithRetry(
   () => import("../Profile/profile1"),
   "ProfileOverviewPage"
@@ -36,9 +29,9 @@ const ProfileSecurityPage = lazyWithRetry(
   () => import("../Profile/profile1"),
   "ProfileSecurityPage"
 );
-const ProfileWishlistPage = lazyWithRetry(
-  () => import("../Profile/profile1"),
-  "ProfileWishlistPage"
+const OrdersContainer = lazyWithRetry(() => import("../Order/OrdersContainer"));
+const WishListContainer = lazyWithRetry(
+  () => import("../Profile/WishListContainer")
 );
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -124,7 +117,7 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <ProfileIndexRedirect />,
+            element: <Navigate to="overview" replace />,
           },
           {
             path: "overview",
@@ -136,11 +129,11 @@ const router = createBrowserRouter([
           },
           {
             path: "orders",
-            element: <ProfileOrdersPage />,
+            element: <OrdersContainer embedded={true} />,
           },
           {
             path: "wishlist",
-            element: <ProfileWishlistPage />,
+            element: <WishListContainer />,
           },
           {
             path: "*",
@@ -157,13 +150,14 @@ const router = createBrowserRouter([
 ]);
 
 const App = () => {
-  const { setUserDetail } = useUser();
+  const { setUserDetail, setProfileError, profileRetryCount } = useUser();
   const { setCartCount } = useCart();
   const { authToken, setAuthToken } = useAuth();
   const { theme } = useTheme();
 
   const getUserDetail = async () => {
     try {
+      setProfileError(null);
       const response = await axios({
         method: "POST",
         url: `${SERVER_URL}/api/user/profile`,
@@ -177,14 +171,17 @@ const App = () => {
       setUserDetail(data?.userDetail || null);
       setCartCount(data?.userDetail?.cartCount ?? 0);
     } catch (error) {
-      console.log(error?.response?.data?.message || error?.message);
+      const message = error?.response?.data?.message || error?.message || "Failed to load profile.";
       const status = error?.response?.status;
       if (status === 401 || status === 403 || status === 404) {
         localStorage.removeItem("AuthToken");
         setAuthToken(null);
         setCartCount(0);
+        setUserDetail(null);
+        setProfileError(null);
+      } else {
+        setProfileError(message);
       }
-      setUserDetail(null);
     }
   };
 
@@ -193,10 +190,11 @@ const App = () => {
       getUserDetail();
     } else {
       setUserDetail(null);
+      setProfileError(null);
       setCartCount(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authToken]);
+  }, [authToken, profileRetryCount]);
 
   return (
     <Suspense

@@ -100,8 +100,10 @@ const ProductsContainer = () => {
 
     axios
       .get(`${SERVER_URL}/api/product/get-all-products`, {
+        headers: authToken
+          ? { Authorization: `Bearer ${authToken}` }
+          : undefined,
         params: {
-          activeUserId: userDetail?.id?.toString(),
           searchQuery: searchQuery || undefined,
           searchCategory: searchCategory || undefined,
           page: currentPage,
@@ -135,7 +137,7 @@ const ProductsContainer = () => {
     return () => {
       cancelled = true;
     };
-  }, [userDetail?.id, searchQuery, searchCategory, currentPage]);
+  }, [authToken, searchQuery, searchCategory, currentPage]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });

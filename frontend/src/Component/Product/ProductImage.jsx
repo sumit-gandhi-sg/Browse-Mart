@@ -13,7 +13,7 @@ const ProductImage = ({ productData }) => {
   const activeImage =
     productData?.image?.[imageIndex] ||
     productData?.image?.[0] ||
-    "/icons/icon-192x192.png";
+    "/product-placeholder.svg";
 
   return (
     <div className="img-container flex gap-3 m-4 p-4 w-1/3 mobile:w-full tablet:w-1/2 mobile:m-0 mobile:flex-col-reverse mobile:items-center small-device:flex-row tablet:flex-row">
@@ -39,6 +39,8 @@ const ProductImage = ({ productData }) => {
           >
             <img
               src={img}
+              loading="lazy"
+              decoding="async"
               className="object-cover w-full h-full transition-transform duration-200 hover:scale-110"
               alt={`${productData?.name} view ${index + 1}`}
             />

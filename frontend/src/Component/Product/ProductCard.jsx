@@ -37,7 +37,7 @@ const ProductCard = ({ product }) => {
   const selling = sellingPrice ?? price;
   const thumbnail = Array.isArray(image)
     ? image[0]
-    : image || "/icons/icon-192x192.png";
+    : image || "/product-placeholder.svg";
   const discountPct =
     mrpPrice && selling && mrpPrice > selling
       ? Math.round(((mrpPrice - selling) / mrpPrice) * 100)

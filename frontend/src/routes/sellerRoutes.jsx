@@ -3,13 +3,23 @@ import { Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
 import { lazyWithRetry } from "../utility/lazyWithRetry";
 
-const Setting = lazyWithRetry(() => import("../Component/Seller"), "Setting");
-const Orders = lazyWithRetry(() => import("../Component/Seller"), "Orders");
-const DashBoard = lazyWithRetry(() => import("../Component/Seller"), "DashBoard");
-const ProductsPanel = lazyWithRetry(() => import("../Component/Seller"), "ProductsPanel");
-const AddProductPanel = lazyWithRetry(() => import("../Component/Seller"), "AddProductPanel");
-const Customers = lazyWithRetry(() => import("../Component/Seller"), "Customers");
-const SellerLayout = lazyWithRetry(() => import("../Component/Seller"), "SellerLayout");
+const Setting = lazyWithRetry(() => import("../Component/Seller/Setting"));
+const Orders = lazyWithRetry(() => import("../Component/Seller/Orders"));
+const DashBoard = lazyWithRetry(() => import("../Component/Seller/DashBoard"));
+const ProductsPanel = lazyWithRetry(
+  () => import("../Component/Seller/ProductsPanel"),
+  "ProductsPanel"
+);
+const AddProductPanel = lazyWithRetry(
+  () => import("../Component/Seller/AddProductPanel")
+);
+const Customers = lazyWithRetry(
+  () => import("../Component/Seller/Customers"),
+  "Customers"
+);
+const SellerLayout = lazyWithRetry(
+  () => import("../Component/Seller/SellerLayout")
+);
 
 const SellerRoutes = {
   path: "/seller",
