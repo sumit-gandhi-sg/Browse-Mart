@@ -3,6 +3,7 @@ import { useTheme } from "../../Context/themeContext";
 import { SideBar } from "../../LIBS";
 import { useAuth } from "../../Context/authContext";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ErrorBoundary } from "../ErrorBoundary";
 
 const AdminLayout = () => {
   const { theme } = useTheme();
@@ -76,7 +77,9 @@ const AdminLayout = () => {
       
       {/* Fluid Main Content */}
       <div className="flex-1 min-w-0 p-6 mobile:p-1 tablet:p-6 transition-all duration-300 overflow-x-hidden">
-        <Outlet />
+        <ErrorBoundary level="page" name="AdminOutlet" resetKeys={[location.pathname]}>
+          <Outlet />
+        </ErrorBoundary>
       </div>
     </div>
   );

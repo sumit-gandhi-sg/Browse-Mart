@@ -7,6 +7,10 @@ import { ThemeProvider } from "./Context/themeContext.jsx";
 import { AuthProvider } from "./Context/authContext.jsx";
 import { UserProvider } from "./Context/userContext.jsx";
 import { CategoryProvider } from "./Context/categoryContext.jsx";
+import { ErrorBoundary } from "./Component/ErrorBoundary";
+import { registerGlobalErrorListeners } from "./utility/errorReporter.js";
+
+registerGlobalErrorListeners();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
@@ -34,16 +38,18 @@ window.addEventListener("vite:preloadError", (event) => {
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <ThemeProvider>
-      <AuthProvider>
-        <UserProvider>
-          <CartProvider>
-            <CategoryProvider>
-              <App />
-            </CategoryProvider>
-          </CartProvider>
-        </UserProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <ErrorBoundary level="app" name="RootApp">
+      <ThemeProvider>
+        <AuthProvider>
+          <UserProvider>
+            <CartProvider>
+              <CategoryProvider>
+                <App />
+              </CategoryProvider>
+            </CartProvider>
+          </UserProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

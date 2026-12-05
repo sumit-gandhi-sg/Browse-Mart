@@ -15,6 +15,7 @@ import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
 import pageNotFind from "../../assets/images/pageNotFind.jpg";
 import { useUser } from "../../Context/userContext";
+import { ErrorBoundary } from "../ErrorBoundary";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -503,46 +504,48 @@ const ProductPage = () => {
 
         {/* ── Reviews Section ────────────────────────────────────────────────── */}
         <div className="review-section px-4 py-6 max-w-7xl mx-auto">
-          <div className="flex gap-3 justify-between mb-5 items-center">
-            <div>
-              <h2 className={`text-2xl font-bold font-roboto ${isDark ? "text-white" : "text-gray-900"}`}>
-                Customer Reviews
-              </h2>
-              {reviews.length > 0 && (
-                <p className={`text-sm font-roboto mt-1 ${isDark ? "text-gray-400" : "text-gray-500"}`}>
-                  {reviews.length} review{reviews.length !== 1 ? "s" : ""} · {avgRating.toFixed(1)} avg rating
-                </p>
+          <ErrorBoundary level="section" name="ProductReviews" resetKeys={[productId]}>
+            <div className="flex gap-3 justify-between mb-5 items-center">
+              <div>
+                <h2 className={`text-2xl font-bold font-roboto ${isDark ? "text-white" : "text-gray-900"}`}>
+                  Customer Reviews
+                </h2>
+                {reviews.length > 0 && (
+                  <p className={`text-sm font-roboto mt-1 ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+                    {reviews.length} review{reviews.length !== 1 ? "s" : ""} · {avgRating.toFixed(1)} avg rating
+                  </p>
+                )}
+              </div>
+              {userDetail && authToken && (
+                <button
+                  className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-white font-roboto text-sm font-semibold transition-all duration-200 flex items-center gap-2 hover:scale-[1.02]"
+                  onClick={handleClick}
+                >
+                  <MdVerified />
+                  Write a Review
+                </button>
               )}
             </div>
-            {userDetail && authToken && (
-              <button
-                className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-white font-roboto text-sm font-semibold transition-all duration-200 flex items-center gap-2 hover:scale-[1.02]"
-                onClick={handleClick}
-              >
-                <MdVerified />
-                Write a Review
-              </button>
-            )}
-          </div>
 
-          {reviews.length > 0 ? (
-            <div className="flex gap-4 flex-wrap mobile:flex-col small-device:flex-row">
-              {reviews.map((review, index) => (
-                <ReviewCard review={review} key={index} />
-              ))}
-            </div>
-          ) : (
-            <div className={`
-              flex flex-col items-center justify-center py-12 rounded-2xl border-2 border-dashed
-              ${isDark ? "border-gray-700 text-gray-500" : "border-gray-300 text-gray-400"}
-            `}>
-              <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-              </svg>
-              <p className="text-base font-semibold font-roboto">No reviews yet</p>
-              <p className="text-sm font-roboto mt-1">Be the first to share your experience!</p>
-            </div>
-          )}
+            {reviews.length > 0 ? (
+              <div className="flex gap-4 flex-wrap mobile:flex-col small-device:flex-row">
+                {reviews.map((review, index) => (
+                  <ReviewCard review={review} key={index} />
+                ))}
+              </div>
+            ) : (
+              <div className={`
+                flex flex-col items-center justify-center py-12 rounded-2xl border-2 border-dashed
+                ${isDark ? "border-gray-700 text-gray-500" : "border-gray-300 text-gray-400"}
+              `}>
+                <svg className="w-12 h-12 mb-3 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                </svg>
+                <p className="text-base font-semibold font-roboto">No reviews yet</p>
+                <p className="text-sm font-roboto mt-1">Be the first to share your experience!</p>
+              </div>
+            )}
+          </ErrorBoundary>
         </div>
 
         {/* ── Related Products ───────────────────────────────────────────────── */}
@@ -555,17 +558,19 @@ const ProductPage = () => {
                   You May Also Like
                 </h2>
               </div>
-              <div className="w-full grid grid-cols-5 mobile:grid-cols-2 small-device:grid-cols-3 tablet:grid-cols-4 laptop:grid-cols-5 gap-3 items-stretch">
-                {relatedProduct.map((product) => (
-                  <div key={product?.id || product?._id}>
-                    <ProductCard
-                      product={product}
-                      authToken={authToken}
-                      userDetail={userDetail}
-                    />
-                  </div>
-                ))}
-              </div>
+              <ErrorBoundary level="section" name="RelatedProducts" resetKeys={[productId]}>
+                <div className="w-full grid grid-cols-5 mobile:grid-cols-2 small-device:grid-cols-3 tablet:grid-cols-4 laptop:grid-cols-5 gap-3 items-stretch">
+                  {relatedProduct.map((product) => (
+                    <div key={product?.id || product?._id}>
+                      <ProductCard
+                        product={product}
+                        authToken={authToken}
+                        userDetail={userDetail}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </ErrorBoundary>
             </div>
           </div>
         )}

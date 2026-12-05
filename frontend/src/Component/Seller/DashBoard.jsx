@@ -4,6 +4,7 @@ import { useAuth } from "../../Context/authContext";
 import { useTheme } from "../../Context/themeContext";
 import axios from "axios";
 import { ServerError, Loader } from "../../LIBS";
+import { ErrorBoundary } from "../ErrorBoundary";
 import { formatNumber } from "../../utility/constant";
 import { FaChartLine, FaShoppingCart, FaBox, FaUsers, FaStar, FaBoxOpen } from "react-icons/fa";
 
@@ -180,39 +181,42 @@ const DashBoard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10 px-2">
           
           {/* Latest Products */}
-          <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
-            <h3 className="text-xl font-extrabold mb-6 flex items-center gap-2">
-               <FaStar className="text-amber-500" /> Latest Products
-            </h3>
-            
-            <div className="space-y-4">
-              {dashBoardDetail?.topProducts?.length > 0 ? (
-                dashBoardDetail.topProducts.map((product) => (
-                  <div key={product?._id} className={`flex items-center justify-between p-4 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
-                    <div className="flex items-center gap-4 min-w-0">
-                      <img
-                        src={Array.isArray(product?.image) ? product.image[0] : product?.image || "/icons/icon-192x192.png"}
-                        alt={product?.name}
-                        className="h-10 w-10 rounded-lg object-cover bg-gray-200 dark:bg-gray-700 flex-shrink-0"
-                      />
-                      <div className="min-w-0 pr-4">
-                        <p className={`font-bold truncate ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{product?.name}</p>
-                        <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>{product?.stock ?? 0} in stock</p>
+          <ErrorBoundary level="section" name="SellerLatestProducts">
+            <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
+              <h3 className="text-xl font-extrabold mb-6 flex items-center gap-2">
+                 <FaStar className="text-amber-500" /> Latest Products
+              </h3>
+              
+              <div className="space-y-4">
+                {dashBoardDetail?.topProducts?.length > 0 ? (
+                  dashBoardDetail.topProducts.map((product) => (
+                    <div key={product?._id} className={`flex items-center justify-between p-4 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
+                      <div className="flex items-center gap-4 min-w-0">
+                        <img
+                          src={Array.isArray(product?.image) ? product.image[0] : product?.image || "/icons/icon-192x192.png"}
+                          alt={product?.name}
+                          className="h-10 w-10 rounded-lg object-cover bg-gray-200 dark:bg-gray-700 flex-shrink-0"
+                        />
+                        <div className="min-w-0 pr-4">
+                          <p className={`font-bold truncate ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{product?.name}</p>
+                          <p className={`text-xs mt-0.5 ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>{product?.stock ?? 0} in stock</p>
+                        </div>
                       </div>
+                      <span className={`font-black flex-shrink-0 text-indigo-600 dark:text-indigo-400`}>
+                        {formatNumber(product?.sellingPrice ?? product?.price ?? product?.mrpPrice ?? 0)}
+                      </span>
                     </div>
-                    <span className={`font-black flex-shrink-0 text-indigo-600 dark:text-indigo-400`}>
-                      {formatNumber(product?.sellingPrice ?? product?.price ?? product?.mrpPrice ?? 0)}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-gray-500">No products added to your catalog yet.</p>
-              )}
+                  ))
+                ) : (
+                  <p className="text-sm text-gray-500">No products added to your catalog yet.</p>
+                )}
+              </div>
             </div>
-          </div>
+          </ErrorBoundary>
 
           {/* Quick Actions */}
-          <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
+          <ErrorBoundary level="section" name="SellerQuickActions">
+            <div className={`p-6 md:p-8 rounded-[24px] shadow-lg border relative overflow-hidden ${theme === "dark" ? "bg-gray-900 border-gray-800" : "bg-white border-gray-100"}`}>
             <h3 className="text-xl font-extrabold mb-6 flex items-center gap-2">
                <FaBoxOpen className="text-indigo-500" /> Store Quick Actions
             </h3>
@@ -240,6 +244,7 @@ const DashBoard = () => {
               </Link>
             </div>
           </div>
+          </ErrorBoundary>
           
         </div>
       </div>

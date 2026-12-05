@@ -5,7 +5,8 @@ import { Settings } from "lucide-react";
 import { SideBar } from "../../LIBS";
 
 import { useAuth } from "../../Context/authContext";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ErrorBoundary } from "../ErrorBoundary";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -35,6 +36,7 @@ const SlidingButton = () => {
 const SellerLayout = () => {
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState(0);
   const { authToken } = useAuth();
 
@@ -94,7 +96,9 @@ const SellerLayout = () => {
       <SideBar activeTab={activeTab} setActiveTab={setActiveTab} tabs={tabs} />
       {/* Main Content */}
       <div className="flex-1 min-w-0 p-6 mobile:p-1 tablet:p-6 transition-all duration-300 overflow-x-hidden">
-        <Outlet />
+        <ErrorBoundary level="page" name="SellerOutlet" resetKeys={[location.pathname]}>
+          <Outlet />
+        </ErrorBoundary>
       </div>
     </div>
   );

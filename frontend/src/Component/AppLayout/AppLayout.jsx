@@ -2,13 +2,15 @@ import { useEffect } from "react";
 import { useTheme } from "../../Context/themeContext";
 import { useUser } from "../../Context/userContext";
 import Navbar from "../Navbar/Navbar";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import Footer from "../Footer/Footer";
 import { Analytics } from "@vercel/analytics/react";
+import { ErrorBoundary } from "../ErrorBoundary";
 
 const AppLayout = () => {
   const { toggleTheme } = useTheme();
   const { userDetail, setUserDetail } = useUser();
+  const location = useLocation();
 
   useEffect(() => {
     const handleKeyPress = (e) => {
@@ -27,7 +29,9 @@ const AppLayout = () => {
   return (
     <div className="App flex flex-col min-h-screen">
       <Navbar userDetail={userDetail} setUserDetail={setUserDetail} />
-      <Outlet />
+      <ErrorBoundary level="page" name="AppOutlet" resetKeys={[location.pathname]}>
+        <Outlet />
+      </ErrorBoundary>
       <Footer userDetail={userDetail} />
       <Analytics />
     </div>
