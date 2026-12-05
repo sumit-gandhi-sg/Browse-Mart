@@ -1,14 +1,20 @@
 import React, { useState } from "react";
 import { useTheme } from "../../Context/themeContext";
 
-const StarRating = ({ rating, size = "sm" }) => {
+const StarRating = ({ rating, size = "sm", isDark = false }) => {
   const starSize = size === "sm" ? "w-4 h-4" : "w-5 h-5";
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map((index) => (
         <svg
           key={index}
-          className={`${starSize} ${index <= rating ? "text-yellow-400" : "text-gray-300"}`}
+          className={`${starSize} ${
+            index <= rating
+              ? "text-yellow-400"
+              : isDark
+              ? "text-gray-600"
+              : "text-gray-300"
+          }`}
           fill="currentColor"
           viewBox="0 0 24 24"
         >
@@ -65,7 +71,7 @@ const ReviewCard = ({ review }) => {
             <span className={`font-semibold text-sm font-roboto truncate max-w-[140px] ${isDark ? "text-white" : "text-gray-900"}`}>
               {userName?.toCapitalize() || "User"}
             </span>
-            <StarRating rating={rating} size="sm" />
+            <StarRating rating={rating} size="sm" isDark={isDark} />
           </div>
         </div>
 
@@ -73,10 +79,16 @@ const ReviewCard = ({ review }) => {
         <div className={`
           flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold
           ${rating >= 4
-            ? "bg-green-100 text-green-700"
+            ? isDark
+              ? "bg-emerald-500/15 text-emerald-300"
+              : "bg-green-100 text-green-700"
             : rating >= 3
-              ? "bg-yellow-100 text-yellow-700"
-              : "bg-red-100 text-red-700"
+              ? isDark
+                ? "bg-amber-500/15 text-amber-300"
+                : "bg-yellow-100 text-yellow-700"
+              : isDark
+                ? "bg-red-500/15 text-red-300"
+                : "bg-red-100 text-red-700"
           }
         `}>
           <span>{rating}</span>

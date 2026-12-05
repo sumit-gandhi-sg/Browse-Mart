@@ -1,13 +1,43 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useUser } from "../Context/userContext";
-import { Loader } from "../LIBS";
+import { useAuth } from "../Context/authContext";
+import { useTheme } from "../Context/themeContext";
+import { Button, Loader } from "../LIBS";
 
 const ProtectedRoute = ({ requiredRole, redirectPath = "/", children }) => {
-  const { userDetail } = useUser();
+  const { userDetail, profileError, retryProfileFetch } = useUser();
+  const { authToken } = useAuth();
+  const { theme } = useTheme();
   const location = useLocation();
+  const isDark = theme === "dark";
+
+  if (authToken && profileError) {
+    return (
+      <div
+        className={`min-h-[70vh] flex flex-col items-center justify-center gap-4 px-4 text-center ${
+          isDark ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900"
+        }`}
+      >
+        <h2 className="text-xl font-bold font-roboto">Unable to verify your session</h2>
+        <p className={`max-w-md text-sm ${isDark ? "text-gray-400" : "text-gray-600"}`}>
+          {profileError}
+        </p>
+        <Button
+          btntext="Retry"
+          onClick={retryProfileFetch}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+        />
+      </div>
+    );
+  }
+
+  if (!authToken) {
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+  }
 
   if (userDetail === undefined) {
-    return <Loader />;
+    return requiredRole ? <Loader /> : children;
   }
   if (!userDetail) {
     const redirect = encodeURIComponent(location.pathname + location.search);

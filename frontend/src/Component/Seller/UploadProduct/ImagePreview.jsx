@@ -62,7 +62,8 @@ const ImagePreview = ({ image, onRemove }) => {
           type="button"
           onClick={handleDelete}
           title="Remove this image"
-          className="absolute top-3 left-3 bg-red-500/90 text-white p-2 rounded-lg shadow-md backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600 hover:scale-105 active:scale-95"
+          aria-label="Remove this image"
+          className="absolute top-3 left-3 bg-red-500/90 text-white p-2 rounded-lg shadow-md backdrop-blur-md opacity-95 tablet:opacity-0 tablet:group-hover:opacity-100 transition-all hover:bg-red-600 hover:scale-105 active:scale-95"
         >
           <FiTrash2 size={18} />
         </button>

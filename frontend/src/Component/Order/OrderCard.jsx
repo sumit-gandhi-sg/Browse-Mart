@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { Button } from "../../LIBS";
-import { Link } from "react-router-dom";
 import { formatNumber } from "../../utility/constant";
+import { Link } from "react-router-dom";
 import { useTheme } from "../../Context/themeContext";
 
 const getStatusClasses = (status, theme) => {
@@ -107,15 +106,6 @@ const OrderCard = ({ order }) => {
               >
                 View Order
               </Link>
-              <Button
-                btntext="View Invoice"
-                disabled={true}
-                className={`w-full small-device:w-auto min-w-[110px] whitespace-nowrap cursor-not-allowed rounded-lg border px-3 py-1.5 text-sm font-medium ${
-                  theme === "dark"
-                    ? "border-gray-700 bg-gray-800 text-gray-500"
-                    : "border-gray-200 bg-gray-100 text-gray-400"
-                }`}
-              />
             </div>
           </div>
         </div>
@@ -148,8 +138,10 @@ const OrderCard = ({ order }) => {
                 src={
                   Array.isArray(item?.productImage)
                     ? item.productImage[0]
-                    : item?.productImage || "/icons/icon-192x192.png"
+                    : item?.productImage || "/product-placeholder.svg"
                 }
+                loading="lazy"
+                decoding="async"
                 className="h-24 w-24 rounded-xl object-cover small-device:h-28 small-device:w-28"
                 alt={item?.productName}
               />

@@ -17,7 +17,9 @@ const Select = ({
       ? "bg-gray-700 text-white border-gray-600 focus:border-gray-300"
       : "text-gray-900 bg-gray-100 border-gray-300 focus:border-gray-600";
   const sortedItemArray = [...(itemArray || [])].sort((a, b) =>
-    String(a?.value || "").localeCompare(String(b?.value || ""))
+    String(a?.displayName ?? a?.name ?? a?.value ?? "").localeCompare(
+      String(b?.displayName ?? b?.name ?? b?.value ?? "")
+    )
   );
 
   return (

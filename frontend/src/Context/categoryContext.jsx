@@ -8,9 +8,11 @@ export const CategoryProvider = ({ children }) => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchCategories = async () => {
+  const fetchCategories = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const response = await axios.get(`${SERVER_URL}/api/category`);
       if (response.data.success) {
         setCategories(response.data.categories);
@@ -18,7 +20,9 @@ export const CategoryProvider = ({ children }) => {
     } catch (error) {
       console.error("Failed to fetch categories", error);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 

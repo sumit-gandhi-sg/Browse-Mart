@@ -10,7 +10,8 @@ import {
   months,
 } from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
-import { Loader, Button, Input } from "../../LIBS";
+import { Button, Input } from "../../LIBS";
+import { CheckoutSkeleton } from "../Common/ConsumerSkeletons";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
 import { useCart } from "../../Context/cartContext";
@@ -41,7 +42,15 @@ const SectionCard = ({ icon, title, badge, isDark, children }) => (
   }`}>
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
-        <div className="p-2 rounded-xl bg-indigo-100 text-indigo-600">{icon}</div>
+        <div
+          className={`p-2 rounded-xl ${
+            isDark
+              ? "bg-indigo-500/20 text-indigo-300"
+              : "bg-indigo-100 text-indigo-600"
+          }`}
+        >
+          {icon}
+        </div>
         <h2 className={`font-bold font-roboto text-base ${isDark ? "text-white" : "text-gray-900"}`}>{title}</h2>
       </div>
       {badge}
@@ -225,6 +234,16 @@ const BuyNow = () => {
   const handlePaymentMethodChange = (e) => {
     if (e.target.name === "paymentMethod") {
       setPaymentData((prev) => ({ ...prev, methodName: e.target.value, methodDetail: {} }));
+      setErrors((prev) => ({
+        ...prev,
+        methodName: "",
+        cardNumber: "",
+        cardHolderName: "",
+        expiryMonth: "",
+        expiryYear: "",
+        cvv: "",
+        upiId: "",
+      }));
     }
   };
 
@@ -232,6 +251,7 @@ const BuyNow = () => {
     const { name, value } = e.target;
     if (name === "cardNumber" && value.length > 16) return;
     if (name === "cvv" && value.length > 3) return;
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
     setPaymentData((prev) => ({ ...prev, methodDetail: { ...prev.methodDetail, [name]: value } }));
   };
 
@@ -241,9 +261,13 @@ const BuyNow = () => {
     if (name === "pinCode" && value.length > 6) return;
     setShippingAddress((prev) => ({
       ...prev,
-      [name]: name === "isDefaultShippingAddress" ? e?.target?.checked : value?.toLowerCase(),
+      [name]: name === "isDefaultShippingAddress" ? e?.target?.checked : value,
     }));
   };
+
+  const hasValidSavedPhone = Boolean(
+    userDetail?.phoneNumber && userDetail.phoneNumber.toString().trim().length >= 10
+  );
 
   useEffect(() => {
     if (authToken) {
@@ -255,7 +279,7 @@ const BuyNow = () => {
   }, [authToken, navigate]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
-  if (isDataFetching) return <Loader />;
+  if (isDataFetching) return <CheckoutSkeleton />;
 
   if (!isDataFetching && (isError?.error || productArr?.length === 0)) {
     return (
@@ -277,7 +301,7 @@ const BuyNow = () => {
       <div className={`min-h-screen w-full transition-all duration-300 ${isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
 
         {/* ── Page Header ── */}
-        <div className={`sticky top-0 z-30 border-b px-6 py-3 flex items-center gap-3 ${
+        <div className={`sticky top-[72px] z-30 border-b px-6 py-3 flex items-center gap-3 ${
           isDark ? "bg-gray-900/95 border-gray-700 backdrop-blur" : "bg-white/95 border-gray-200 backdrop-blur shadow-sm"
         }`}>
           <div className="p-2 bg-indigo-600 rounded-xl">
@@ -317,10 +341,10 @@ const BuyNow = () => {
                 <FieldGroup label="Phone Number" required error={errors.customerPhone}>
                   <Input
                     type="tel" name="phoneNumber" id="phoneNumber"
-                    className={inputCls(isDark, userDetail?.phoneNumber ? "cursor-not-allowed opacity-70" : "")}
+                    className={inputCls(isDark, hasValidSavedPhone ? "cursor-not-allowed opacity-70" : "")}
                     placeholder="Phone number"
                     value={customerPhone}
-                    disabled={!!userDetail?.phoneNumber}
+                    disabled={hasValidSavedPhone}
                     onChange={(e) => {
                       setCustomerPhone(e.target.value);
                       if (errors.customerPhone) setErrors((prev) => ({ ...prev, customerPhone: "" }));
@@ -339,7 +363,22 @@ const BuyNow = () => {
                 userDetail?.shippingAddress && Object.keys(userDetail?.shippingAddress).length > 0 ? (
                   <button
                     type="button"
-                    onClick={() => setShippingAddress(userDetail?.shippingAddress)}
+                    onClick={() => {
+                      const saved = userDetail.shippingAddress;
+                      setShippingAddress({
+                        ...saved,
+                        addressLine2: saved.addressLine2 || saved.adressLine2 || "",
+                      });
+                      setErrors((prev) => ({
+                        ...prev,
+                        addressLine1: "",
+                        addressLine2: "",
+                        city: "",
+                        state: "",
+                        pinCode: "",
+                        country: "",
+                      }));
+                    }}
                     className={`text-xs font-semibold font-roboto px-3 py-1.5 rounded-lg border transition-all duration-200 ${
                       isDark
                         ? "border-indigo-500 text-indigo-400 hover:bg-indigo-900/30"
@@ -528,14 +567,20 @@ const BuyNow = () => {
               <div className="fancy-scroll flex flex-col gap-3 max-h-[260px] overflow-y-auto pr-2">
                 {productArr?.map((product, index) => (
                   <div key={index} className="flex gap-3">
-                    <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100">
+                    <div
+                      className={`w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 ${
+                        isDark ? "bg-gray-700" : "bg-gray-100"
+                      }`}
+                    >
                       <img
                         src={
                           Array.isArray(product?.image)
                             ? product.image[0]
-                            : product?.image || "/icons/icon-192x192.png"
+                            : product?.image || "/product-placeholder.svg"
                         }
                         alt={product?.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover object-top"
                       />
                     </div>
@@ -588,7 +633,7 @@ const BuyNow = () => {
               <div className={`border-t pt-3 mt-1 ${isDark ? "border-gray-700" : "border-gray-100"}`} />
               <div className="flex justify-between items-center">
                 <span className={`font-bold font-roboto text-base ${isDark ? "text-white" : "text-gray-900"}`}>Grand Total</span>
-                <span className="font-bold font-roboto text-lg text-indigo-600">{formatNumber(grandTotal)}</span>
+                <span className={`font-bold font-roboto text-lg ${isDark ? "text-indigo-400" : "text-indigo-600"}`}>{formatNumber(grandTotal)}</span>
               </div>
 
               {totalDiscount > 0 && (

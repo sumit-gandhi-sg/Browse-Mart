@@ -2,7 +2,8 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
-import { Button, Loader, ServerError } from "../../LIBS";
+import { Button } from "../../LIBS";
+import { TablePanelSkeleton } from "../Common/ConsumerSkeletons";
 import { FaUserCircle, FaEnvelope, FaPhone, FaChevronLeft, FaChevronRight } from "react-icons/fa";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -15,7 +16,7 @@ const Customers = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [customerCount, setCustomerCount] = useState(0);
   const [customerRange, setCustomerRange] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const visiblePages = Array.from({ length: totalPages }, (_, index) => index + 1)
     .filter((page) => page >= Math.max(1, currentPage - 1))
@@ -54,12 +55,14 @@ const Customers = () => {
     }
   }, [authToken, currentPage]);
 
-  if (isLoading) {
-    return <Loader />;
-  }
-
   if (error) {
-    return <ServerError />;
+    return (
+      <div className={`min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center ${theme === "dark" ? "text-white" : "text-gray-900"}`}>
+        <p className="text-lg font-bold text-red-500">Failed to load customers</p>
+        <p className="text-sm opacity-75">{error}</p>
+        <Button btntext="Retry" onClick={getSellerCustomers} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700" />
+      </div>
+    );
   }
 
   return (
@@ -74,7 +77,9 @@ const Customers = () => {
 
         {/* Customer Roster */}
         <div className="relative min-h-[50vh]">
-          {customers.length === 0 ? (
+          {isLoading ? (
+            <TablePanelSkeleton rows={5} />
+          ) : customers.length === 0 ? (
             <div className={`rounded-3xl border p-16 flex flex-col items-center justify-center text-center shadow-sm transition-colors ${theme === "dark" ? "border-gray-800 bg-gray-900 text-gray-400" : "border-gray-200 bg-white text-gray-500"}`}>
                <div className="p-5 bg-indigo-500/10 rounded-full mb-6">
                  <FaUserCircle className="text-6xl text-indigo-500 opacity-50" />
@@ -144,7 +149,7 @@ const Customers = () => {
           )}
 
           {/* Pagination Component */}
-          {customers.length > 0 && (
+          {customers.length > 0 && !isLoading && totalPages > 1 && (
             <div className={`mt-8 flex flex-col tablet:flex-row items-center justify-between gap-4 border p-4 rounded-2xl shadow-xl ${theme === "dark" ? "border-gray-700 bg-gray-900/95" : "border-gray-200 bg-white/95"}`}>
               <p className={`text-sm font-medium ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                 Showing <span className="font-bold text-indigo-500 mx-1">{customerRange?.startCustomerIndex}</span> to{" "}

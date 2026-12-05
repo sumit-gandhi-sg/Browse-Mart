@@ -2,7 +2,8 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
-import { Button, Loader, ServerError } from "../../LIBS";
+import { Button } from "../../LIBS";
+import { TablePanelSkeleton } from "../Common/ConsumerSkeletons";
 import { customToast, formatNumber, orderStatus } from "../../utility/constant";
 import { FaBoxOpen, FaUser, FaTruck, FaMapMarkerAlt, FaCreditCard } from "react-icons/fa";
 
@@ -16,7 +17,7 @@ const Orders = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [orderCount, setOrderCount] = useState(0);
   const [orderRange, setOrderRange] = useState({});
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [updatingOrderId, setUpdatingOrderId] = useState("");
   const [error, setError] = useState(null);
   const visiblePages = Array.from({ length: totalPages }, (_, index) => index + 1)
@@ -100,11 +101,21 @@ const Orders = () => {
   };
 
   if (isLoading) {
-    return <Loader />;
+    return (
+      <div className="w-full max-w-7xl mx-auto px-2 tablet:px-6 py-4">
+        <TablePanelSkeleton rows={4} />
+      </div>
+    );
   }
 
   if (error) {
-    return <ServerError />;
+    return (
+      <div className={`min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center ${theme === "dark" ? "text-white" : "text-gray-900"}`}>
+        <p className="text-lg font-bold text-red-500">Failed to load seller orders</p>
+        <p className="text-sm opacity-75">{error}</p>
+        <Button btntext="Retry" onClick={getSellerOrders} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700" />
+      </div>
+    );
   }
 
   return (
@@ -233,7 +244,7 @@ const Orders = () => {
                     <div key={`${item?.productId || "item"}-${idx}`} className={`grid grid-cols-1 tablet:grid-cols-4 gap-4 p-5 items-center transition-colors hover:bg-black/5 dark:hover:bg-white/5`}>
                       <div className="flex gap-4 col-span-1 tablet:col-span-2 items-center min-w-0">
                         <div className={`h-16 w-16 tablet:h-[84px] tablet:w-[84px] flex-shrink-0 rounded-xl overflow-hidden border shadow-sm p-1 ${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-                          <img src={Array.isArray(item?.productImage) ? item.productImage[0] : item?.productImage || "/icons/icon-192x192.png"} className="w-full h-full object-cover rounded-lg" alt={item?.productName} />
+                          <img src={Array.isArray(item?.productImage) ? item.productImage[0] : item?.productImage || "/product-placeholder.svg"} loading="lazy" decoding="async" className="w-full h-full object-cover rounded-lg" alt={item?.productName} />
                         </div>
                         <div className="min-w-0 pr-4">
                            <p className={`font-bold text-[15px] tablet:text-base line-clamp-2 leading-snug ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>{item?.productName}</p>
@@ -265,12 +276,13 @@ const Orders = () => {
             );
           })}
 
+          {totalPages > 1 && (
           <div
-            className={`absolute bottom-4 left-2 right-2 z-20 flex flex-col tablet:flex-row items-center justify-between gap-4 border p-4 rounded-2xl shadow-xl ${
+            className={`mt-6 flex flex-col tablet:flex-row items-center justify-between gap-4 border p-4 rounded-2xl shadow-sm ${
               theme === "dark"
-                ? "border-gray-700 bg-gray-900/95"
+                ? "border-gray-800 bg-gray-900/95"
                 : "border-gray-200 bg-white/95"
-            } backdrop-blur-md`}
+            }`}
           >
             <p className={`text-sm font-medium ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
               Showing <span className="font-bold text-indigo-500 mx-1">{orderRange?.startOrderIndex}</span> to{" "}
@@ -353,6 +365,7 @@ const Orders = () => {
               />
             </div>
           </div>
+          )}
         </div>
       )}
     </div>

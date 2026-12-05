@@ -1,11 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import {
-  FaFacebookF,
-  FaPaperPlane,
-  FaTwitter,
-  FaInstagram,
-} from "react-icons/fa";
+import { FaPaperPlane } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -46,7 +41,7 @@ const Footer = ({ userDetail }) => {
   };
 
   return (
-    <footer className="bg-gray-900 text-gray-300 py-10 px-5 mobile:px-10 tablet:px-20 border-t-2">
+    <footer className="bg-gray-950 text-gray-300 py-10 px-5 mobile:px-10 tablet:px-20 border-t border-gray-800">
       <div
         className={`max-w-7xl mx-auto grid grid-cols-1 small-device:grid-cols-2 tablet:grid-cols-3  ${
           userDetail?.userType === "seller" || userDetail?.userType === "admin"
@@ -57,14 +52,9 @@ const Footer = ({ userDetail }) => {
         {/* Browse Mart Section */}
         <div>
           <h2 className="text-white text-lg font-semibold">Browse Mart</h2>
-          <p className="text-sm mt-2">
+          <p className="text-sm mt-2 text-gray-400">
             Your one-stop shop for all things amazing.
           </p>
-          <div className="flex space-x-4 mt-3">
-            <FaFacebookF className="cursor-pointer hover:text-white" />
-            <FaTwitter className="cursor-pointer hover:text-white" />
-            <FaInstagram className="cursor-pointer hover:text-white" />
-          </div>
         </div>
 
         {/* Quick Links */}

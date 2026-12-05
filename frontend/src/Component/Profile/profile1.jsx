@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { FaBox, FaEye, FaEyeSlash, FaHeart, FaLock, FaUser } from "react-icons/fa";
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
-import { OrdersContainer, WishListContainer } from "./index";
 import Button from "../../LIBS/Button";
 import Input from "../../LIBS/Input";
-import { Loader } from "../../LIBS";
-import { swalWithCustomConfiguration } from "../../utility/constant";
+import { ProfileSkeleton } from "../Common/ConsumerSkeletons";
+import { customToast, swalWithCustomConfiguration } from "../../utility/constant";
 import defaultProileImage from "../../assets/images/maleprofileicon.jpg";
 import PasskeyManagement from "./PasskeyManagement";
 
@@ -39,17 +38,7 @@ const Profile1 = () => {
   }, [authToken, navigate, redirect]);
 
   if (isProfileLoading) {
-    return (
-      <div
-        className={`flex min-h-screen items-center justify-center ${
-          theme === "dark"
-            ? "bg-gray-900 text-white"
-            : "bg-gray-100 text-gray-900"
-        } transition-all duration-300`}
-      >
-        <Loader />
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   return (
@@ -57,12 +46,14 @@ const Profile1 = () => {
       className={`flex min-h-screen ${
         theme === "dark"
           ? "bg-gray-900 text-white"
-          : "bg-gray-100 text-gray-900"
+          : "bg-slate-50 text-gray-900"
       } transition-all duration-300`}
     >
       <aside
-        className={`hidden w-64 shrink-0 p-6 shadow-md small-device:block ${
-          theme === "dark" ? "bg-gray-950" : "bg-white"
+        className={`hidden w-64 shrink-0 border-r p-6 small-device:block ${
+          theme === "dark"
+            ? "border-gray-800 bg-gray-950"
+            : "border-gray-200 bg-white"
         }`}
       >
         <div className="text-center">
@@ -202,6 +193,35 @@ export const ProfileOverviewPage = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const trimmedName = profileForm?.name?.trim();
+    const trimmedEmail = profileForm?.email?.trim();
+    const trimmedPhone = profileForm?.phoneNumber?.toString().trim();
+
+    if (!trimmedName || !trimmedEmail) {
+      swalWithCustomConfiguration?.fire(
+        "Missing Details",
+        "Name and email address are required.",
+        "warning"
+      );
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      swalWithCustomConfiguration?.fire(
+        "Invalid Email",
+        "Please enter a valid email address.",
+        "warning"
+      );
+      return;
+    }
+    if (trimmedPhone && trimmedPhone.length < 10) {
+      swalWithCustomConfiguration?.fire(
+        "Invalid Phone",
+        "Phone number must be at least 10 digits.",
+        "warning"
+      );
+      return;
+    }
+
     setIsUpdating(true);
 
     try {
@@ -211,7 +231,12 @@ export const ProfileOverviewPage = () => {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
-        data: profileForm,
+        data: {
+          ...profileForm,
+          name: trimmedName,
+          email: trimmedEmail,
+          phoneNumber: trimmedPhone,
+        },
       });
 
       if (response?.data?.updatedUser) {
@@ -221,6 +246,10 @@ export const ProfileOverviewPage = () => {
         }));
       }
       setIsEditing(false);
+      customToast(theme).fire({
+        icon: "success",
+        title: "Profile updated successfully",
+      });
     } catch (error) {
       const { data, status } = error?.response || {};
       swalWithCustomConfiguration?.fire(
@@ -244,6 +273,20 @@ export const ProfileOverviewPage = () => {
 
   const handleShippingSave = async (e) => {
     e.preventDefault();
+    if (
+      !shippingForm?.addressLine1?.trim() ||
+      !shippingForm?.city?.trim() ||
+      !shippingForm?.state?.trim() ||
+      !shippingForm?.pinCode?.trim() ||
+      !shippingForm?.country?.trim()
+    ) {
+      swalWithCustomConfiguration?.fire(
+        "Incomplete Address",
+        "Please fill in address line 1, city, state, pin code, and country.",
+        "warning"
+      );
+      return;
+    }
     setIsShippingUpdating(true);
 
     try {
@@ -265,6 +308,10 @@ export const ProfileOverviewPage = () => {
         }));
       }
       setIsShippingEditing(false);
+      customToast(theme).fire({
+        icon: "success",
+        title: "Shipping address saved",
+      });
     } catch (error) {
       const { data, status } = error?.response || {};
       swalWithCustomConfiguration?.fire(
@@ -338,8 +385,10 @@ export const ProfileOverviewPage = () => {
 
       <SectionTitle title="Personal Information" />
       <div
-        className={`grid grid-cols-1 gap-4 rounded-lg p-4 shadow-md small-device:grid-cols-2 ${
-          theme === "dark" ? "bg-gray-800" : "bg-white"
+        className={`grid grid-cols-1 gap-4 rounded-2xl border p-5 shadow-sm small-device:grid-cols-2 ${
+          theme === "dark"
+            ? "border-gray-800 bg-gray-950/70"
+            : "border-gray-200 bg-white"
         }`}
       >
         {isEditing ? (
@@ -387,28 +436,24 @@ export const ProfileOverviewPage = () => {
         />
       </div>
 
-      <SectionTitle title="Saved Addresses" />
-      <div className="grid grid-cols-1 gap-4 small-device:grid-cols-2">
+      <SectionTitle title="Primary Address" />
+      <div className="grid grid-cols-1 gap-4">
         <AddressCard
-          title="Home"
+          title="Home / Personal Address"
           address={profileForm?.address || ""}
           theme={theme}
           editable={isEditing}
           name="address"
           onChange={handleChange}
         />
-        <AddressCard
-          title="Primary Address"
-          address={profileForm?.address || ""}
-          theme={theme}
-          editable={false}
-        />
       </div>
 
       <SectionTitle title="Shipping Address" />
       <div
-        className={`rounded-lg p-4 shadow-md ${
-          theme === "dark" ? "bg-gray-800" : "bg-white"
+        className={`rounded-2xl border p-5 shadow-sm ${
+          theme === "dark"
+            ? "border-gray-800 bg-gray-950/70"
+            : "border-gray-200 bg-white"
         }`}
       >
         <div className="mb-4 flex flex-col gap-3 small-device:flex-row small-device:items-center small-device:justify-between">
@@ -537,11 +582,9 @@ export const ProfileOverviewPage = () => {
   );
 };
 
-export const ProfileOrdersPage = () => <OrdersContainer embedded={true} />;
-
 export const ProfileSecurityPage = () => {
   const { theme } = useTheme();
-  const { authToken } = useAuth();
+  const { authToken, setAuthToken } = useAuth();
   const { userDetail, setUserDetail } = useUser();
   const [setPasswordForm, setSetPasswordForm] = useState({
     newPassword: "",
@@ -648,12 +691,16 @@ export const ProfileSecurityPage = () => {
 
     setIsChangingPassword(true);
     try {
-      await axios({
+      const response = await axios({
         method: "post",
         url: `${SERVER_URL}/api/user/change-password`,
         headers: { Authorization: `Bearer ${authToken}` },
         data: { currentPassword, newPassword, confirmPassword },
       });
+      if (response?.data?.AuthToken) {
+        localStorage.setItem("AuthToken", response.data.AuthToken);
+        setAuthToken(response.data.AuthToken);
+      }
       setChangePasswordMsg({
         type: "success",
         text: "Password changed successfully!",
@@ -685,8 +732,10 @@ export const ProfileSecurityPage = () => {
       />
 
       <div
-        className={`rounded-lg p-4 shadow-md ${
-          theme === "dark" ? "bg-gray-800" : "bg-white"
+        className={`rounded-2xl border p-5 shadow-sm ${
+          theme === "dark"
+            ? "border-gray-800 bg-gray-950/70"
+            : "border-gray-200 bg-white"
         }`}
       >
         <p
@@ -824,13 +873,6 @@ export const ProfileSecurityPage = () => {
   );
 };
 
-export const ProfileWishlistPage = () => {
-  const { authToken } = useAuth();
-  return <WishListContainer authToken={authToken} />;
-};
-
-export const ProfileIndexRedirect = () => <Navigate to="overview" replace />;
-
 const SectionTitle = ({ title }) => (
   <h2 className="mb-2 mt-6 text-lg font-semibold">{title}</h2>
 );
@@ -931,8 +973,10 @@ const AddressCard = ({
   onChange,
 }) => (
   <div
-    className={`relative rounded-lg p-4 shadow-md ${
-      theme === "dark" ? "bg-gray-800" : "bg-white"
+    className={`relative rounded-2xl border p-5 shadow-sm ${
+      theme === "dark"
+        ? "border-gray-800 bg-gray-950/70"
+        : "border-gray-200 bg-white"
     }`}
   >
     <h3 className="font-semibold">{title}</h3>

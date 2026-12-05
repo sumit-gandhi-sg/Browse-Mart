@@ -27,8 +27,8 @@ const Navbar = () => {
   const isDark = theme === "dark";
   const isProfileLoading = !!authToken && typeof userDetail === "undefined";
   const themeClass = isDark
-    ? "bg-gray-800 text-white"
-    : "bg-gray-200 text-gray-900";
+    ? "bg-gray-900/95 text-white border-b border-gray-800 backdrop-blur-md"
+    : "bg-white/95 text-gray-900 border-b border-gray-200 backdrop-blur-md";
 
   const handleLogOut = () => {
     swalWithCustomConfiguration
@@ -105,9 +105,11 @@ const Navbar = () => {
                   }`}
                   aria-label="Cart"
                 />
-                <span className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[12px] font-semibold text-black">
-                  {cartCount}
-                </span>
+                {cartCount > 0 && (
+                  <span className="absolute -right-2 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
               </span>
             </Link>
 

@@ -1,6 +1,7 @@
 import axios from "axios";
-import { Button, Input, SectionTitle, Select, ToggleSwitch } from "../../LIBS";
-import { useEffect, useRef, useState } from "react";
+import { Button, Input, Select, ToggleSwitch } from "../../LIBS";
+import { TablePanelSkeleton } from "../Common/ConsumerSkeletons";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BiLoaderAlt } from "react-icons/bi";
 import { FaTrash, FaSearch, FaBoxOpen, FaChevronLeft, FaChevronRight, FaPen } from "react-icons/fa";
@@ -20,12 +21,15 @@ export const ProductsPanel = () => {
   const [productCount, setProductCount] = useState(0);
   const [productRange, setProductRange] = useState({});
   const [isDataFetching, setIsDataFetching] = useState(false);
+  const [fetchError, setFetchError] = useState("");
   const [deletingProductId, setDeletingProductId] = useState("");
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useState({ category: "", productStockStatus: "" });
   const { theme } = useTheme();
   const { authToken } = useAuth();
   const { categories } = useCategory();
   const debounceRef = useRef(null);
+  const isFirstSearchEffect = useRef(true);
+  const abortControllerRef = useRef(null);
 
   const dynamicCategories = categories?.filter(c => c.parentCategory === null).map(mainCat => {
      return { id: mainCat._id, value: mainCat._id, displayName: mainCat.name };
@@ -35,7 +39,12 @@ export const ProductsPanel = () => {
     .filter((page) => page >= Math.max(1, currentPage - 1))
     .filter((page) => page <= Math.min(totalPages, currentPage + 1));
 
-  const getAllProduct = async () => {
+  const getAllProduct = useCallback(async () => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setFetchError("");
     setIsDataFetching(true);
     try {
       const response = await axios.get(
@@ -45,7 +54,17 @@ export const ProductsPanel = () => {
             "Content-Type": "application/json; charset=UTF-8",
             Authorization: `Bearer ${authToken}`,
           },
-          params: { ...filters, page: currentPage, search: searchQuery },
+          params: {
+            filters: {
+              ...(filters.category ? { category: filters.category } : {}),
+              ...(filters.productStockStatus
+                ? { productStockStatus: filters.productStockStatus }
+                : {}),
+            },
+            page: currentPage,
+            search: searchQuery,
+          },
+          signal: controller.signal,
         }
       );
       setProductArr(response?.data?.allProduct || []);
@@ -56,20 +75,30 @@ export const ProductsPanel = () => {
         endProductIndex: response?.data?.endProductIndex || 0,
       });
     } catch (error) {
-      console.error(error?.response?.data?.message || error.message);
+      if (axios.isCancel(error) || error?.name === "CanceledError") return;
+      setFetchError(
+        error?.response?.data?.message || error?.message || "Unable to fetch inventory right now."
+      );
     } finally {
-      setIsDataFetching(false);
+      if (abortControllerRef.current === controller) {
+        setIsDataFetching(false);
+      }
     }
-  };
+  }, [authToken, filters.category, filters.productStockStatus, currentPage, searchQuery]);
 
   const handleFiltersChange = (e) => {
     const { name, value } = e?.target || {};
-    setFilters((prev) => {
-      return {
-        ...prev,
-        [name]: value?.toString()?.trim(),
-      };
-    });
+    setFilters((prev) => ({
+      ...prev,
+      [name]: value?.toString()?.trim() || "",
+    }));
+    setCurrentPage(1);
+  };
+
+  const resetFilters = () => {
+    setSearchInput("");
+    setSearchQuery("");
+    setFilters({ category: "", productStockStatus: "" });
     setCurrentPage(1);
   };
 
@@ -77,13 +106,21 @@ export const ProductsPanel = () => {
     if (authToken) {
       getAllProduct();
     }
-  }, [authToken, JSON.stringify(filters), currentPage, searchQuery]);
+    return () => abortControllerRef.current?.abort();
+  }, [authToken, getAllProduct]);
 
   useEffect(() => {
+    if (isFirstSearchEffect.current) {
+      isFirstSearchEffect.current = false;
+      return;
+    }
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      setSearchQuery(searchInput.trim());
-      setCurrentPage(1);
+      const trimmed = searchInput.trim();
+      setSearchQuery((prev) => {
+        if (prev !== trimmed) setCurrentPage(1);
+        return trimmed;
+      });
     }, 350);
     return () => clearTimeout(debounceRef.current);
   }, [searchInput]);
@@ -113,6 +150,7 @@ export const ProductsPanel = () => {
         }
       );
 
+      const wasLastOnPage = productArr.length === 1 && currentPage > 1;
       setProductArr((prev) => prev.filter((product) => product?._id !== productId));
       setProductCount((prev) => (typeof prev === "number" ? Math.max(prev - 1, 0) : prev));
 
@@ -121,7 +159,11 @@ export const ProductsPanel = () => {
         deleteResponse?.data?.message || "Product deleted successfully",
         "success"
       );
-      await getAllProduct();
+      if (wasLastOnPage) {
+        setCurrentPage((prev) => Math.max(1, prev - 1));
+      } else {
+        await getAllProduct();
+      }
     } catch (error) {
       swalWithCustomConfiguration.fire(
         "Delete failed",
@@ -177,6 +219,7 @@ export const ProductsPanel = () => {
 
           <Select
             name="category"
+            value={filters.category}
             itemArray={dynamicCategories}
             className={`w-full tablet:w-[200px] px-4 py-3 rounded-xl border-2 font-medium cursor-pointer focus:ring-4 outline-none transition-all flex-shrink-0 ${
               theme === "dark"
@@ -188,6 +231,7 @@ export const ProductsPanel = () => {
           />
           <Select
             name="productStockStatus"
+            value={filters.productStockStatus}
             itemArray={[
               { id: 1, value: "in stock" },
               { id: 2, value: "low stock" },
@@ -201,15 +245,33 @@ export const ProductsPanel = () => {
             onChange={handleFiltersChange}
             displayName="All Status"
           />
+          {(filters.category || filters.productStockStatus || searchQuery) && (
+            <Button
+              btntext="Reset"
+              onClick={resetFilters}
+              className={`px-4 py-3 rounded-xl text-sm font-semibold flex-shrink-0 ${
+                theme === "dark"
+                  ? "bg-gray-700 text-gray-200 hover:bg-gray-600"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            />
+          )}
         </div>
 
         {/* Product Roster TABLE */}
         <div className="relative min-h-[50vh]">
-          {isDataFetching ? (
-            <div className="flex flex-col items-center justify-center p-20 opacity-50">
-               <BiLoaderAlt className="animate-spin text-4xl mb-4 text-indigo-500" />
-               <p className="font-bold tracking-widest uppercase">Fetching Inventory...</p>
+          {fetchError ? (
+            <div className={`rounded-3xl border p-12 flex flex-col items-center justify-center text-center shadow-sm ${theme === "dark" ? "border-gray-800 bg-gray-900 text-gray-300" : "border-gray-200 bg-white text-gray-700"}`}>
+              <p className="text-lg font-bold text-red-500 mb-2">Failed to load inventory</p>
+              <p className="text-sm mb-4 opacity-80">{fetchError}</p>
+              <Button
+                btntext="Retry"
+                onClick={getAllProduct}
+                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+              />
             </div>
+          ) : isDataFetching ? (
+            <TablePanelSkeleton rows={6} />
           ) : productArr?.length === 0 ? (
             <div className={`rounded-3xl border p-16 flex flex-col items-center justify-center text-center shadow-sm transition-colors ${theme === "dark" ? "border-gray-800 bg-gray-900 text-gray-400" : "border-gray-200 bg-white text-gray-500"}`}>
                <div className="p-5 bg-indigo-500/10 rounded-full mb-6">
@@ -240,8 +302,10 @@ export const ProductsPanel = () => {
                             src={
                               Array.isArray(product?.image)
                                 ? product.image[0]
-                                : product?.image || "/icons/icon-192x192.png"
+                                : product?.image || "/product-placeholder.svg"
                             }
+                            loading="lazy"
+                            decoding="async"
                             alt={product?.name}
                             className={`w-14 h-14 rounded-lg object-cover shadow-sm border ${theme === 'dark' ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-white'}`}
                           />
@@ -260,7 +324,7 @@ export const ProductsPanel = () => {
                           </span>
                         </td>
                         <td className={`p-4 font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                          {formatNumber(product?.price || product?.mrpPrice)}
+                          {formatNumber(product?.sellingPrice ?? product?.price ?? product?.mrpPrice ?? 0)}
                         </td>
                         <td className="p-4">
                            <span className={`text-[11px] font-bold uppercase tracking-widest ${product?.stock > 20 ? "text-green-500" : product?.stock > 0 ? "text-yellow-500" : "text-red-500"}`}>
@@ -331,7 +395,7 @@ export const ProductsPanel = () => {
           )}
           
           {/* Pagination Component */}
-          {productArr?.length > 0 && !isDataFetching && (
+          {productArr?.length > 0 && !isDataFetching && totalPages > 1 && (
             <div className={`mt-8 flex flex-col tablet:flex-row items-center justify-between gap-4 border p-4 rounded-2xl shadow-xl ${theme === "dark" ? "border-gray-700 bg-gray-900/95" : "border-gray-200 bg-white/95"}`}>
               <p className={`text-sm font-medium ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                 Showing <span className="font-bold text-indigo-500 mx-1">{productRange?.startProductIndex}</span> to{" "}

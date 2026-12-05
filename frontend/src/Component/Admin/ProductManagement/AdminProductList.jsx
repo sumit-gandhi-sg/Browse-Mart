@@ -3,6 +3,8 @@ import axios from "axios";
 import { useAuth } from "../../../Context/authContext";
 import { useTheme } from "../../../Context/themeContext";
 import { MdSearch } from "react-icons/md";
+import { formatNumber } from "../../../utility/constant";
+import { TablePanelSkeleton } from "../../Common/ConsumerSkeletons";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -11,12 +13,14 @@ const AdminProductList = () => {
   const { theme } = useTheme();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
 
   const fetchProducts = async () => {
     try {
+      setFetchError("");
       setLoading(true);
       const { data } = await axios.get(
         `${SERVER_URL}/api/admin/products?page=${page}&limit=10&search=${encodeURIComponent(searchTerm)}`,
@@ -27,7 +31,7 @@ const AdminProductList = () => {
         setTotalPages(data.totalPages || 1);
       }
     } catch (err) {
-      console.error("Failed to fetch products", err);
+      setFetchError(err?.response?.data?.message || "Failed to load global inventory.");
     } finally {
       setLoading(false);
     }
@@ -43,7 +47,7 @@ const AdminProductList = () => {
   }, [authToken, page, searchTerm]);
 
   return (
-    <div className={`${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-8 animate-fade-in-up transition-colors`}>
+    <div className={`${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-4 tablet:p-8 transition-colors`}>
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
         <div>
           <h2 className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Global Inventory</h2>
@@ -64,6 +68,16 @@ const AdminProductList = () => {
         </div>
       </div>
 
+      {fetchError ? (
+        <div className="py-10 text-center space-y-3">
+          <p className="text-red-500 font-semibold">{fetchError}</p>
+          <button type="button" onClick={fetchProducts} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            Retry
+          </button>
+        </div>
+      ) : loading && products.length === 0 ? (
+        <TablePanelSkeleton rows={5} />
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -76,15 +90,13 @@ const AdminProductList = () => {
             </tr>
           </thead>
           <tbody className={`divide-y ${theme === 'dark' ? 'divide-gray-700/60' : 'divide-gray-100/60'} ${loading ? 'opacity-50 pointer-events-none' : ''} transition-opacity duration-200`}>
-            {loading && products.length === 0 ? (
-              <tr><td colSpan="5" className="p-8 text-center text-gray-400">Loading catalog...</td></tr>
-            ) : !loading && products.length === 0 ? (
+            {!loading && products.length === 0 ? (
               <tr><td colSpan="5" className="p-8 text-center text-gray-400">No products match your search.</td></tr>
             ) : (
               products.map((t) => (
                 <tr key={t._id} className={`${theme === 'dark' ? 'hover:bg-gray-700/50' : 'hover:bg-gray-50/50'} transition-colors`}>
                   <td className="p-4">
-                    <img src={t.image?.[0] || "/icons/icon-192x192.png"} alt={t.name} className={`w-14 h-14 object-cover rounded-lg border ${theme === 'dark' ? 'border-gray-700 bg-gray-900' : 'border-gray-200 bg-white'}`} />
+                    <img src={t.image?.[0] || "/product-placeholder.svg"} loading="lazy" decoding="async" alt={t.name} className={`w-14 h-14 object-cover rounded-lg border ${theme === 'dark' ? 'border-gray-700 bg-gray-900' : 'border-gray-200 bg-white'}`} />
                   </td>
                   <td className="p-4">
                     <div className={`font-bold max-w-xs truncate ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`} title={t.name}>{t.name}</div>
@@ -95,14 +107,16 @@ const AdminProductList = () => {
                     <div className="text-xs text-blue-500">{t.sellerId?.emailAddress || "N/A"}</div>
                   </td>
                   <td className="p-4">
-                    <div className={`font-black ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>₹{t.mrpPrice || t.price || 0}</div>
-                    {t.sellingPrice && (t.sellingPrice < (t.mrpPrice || t.price)) && (
-                      <div className="text-xs text-emerald-500 font-bold mt-1">Sale: ₹{t.sellingPrice}</div>
+                    <div className={`font-black ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>{formatNumber(t.sellingPrice ?? t.price ?? t.mrpPrice ?? 0)}</div>
+                    {t.sellingPrice && t.mrpPrice && t.sellingPrice < t.mrpPrice && (
+                      <div className="text-xs text-gray-400 line-through mt-0.5">{formatNumber(t.mrpPrice)}</div>
                     )}
                   </td>
                   <td className="p-4 text-right">
                      <span className={`px-3 py-1 rounded-full text-xs font-bold inline-block border ${
-                       t.stock > 10 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-orange-50 text-orange-600 border-orange-100'
+                       t.stock > 10
+                         ? theme === "dark" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-emerald-50 text-emerald-600 border-emerald-100"
+                         : theme === "dark" ? "bg-amber-500/15 text-amber-300 border-amber-500/30" : "bg-orange-50 text-orange-600 border-orange-100"
                      }`}>
                        {t.stock} in stock
                      </span>
@@ -113,6 +127,7 @@ const AdminProductList = () => {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Pagination Controls */}
       {totalPages > 1 && (

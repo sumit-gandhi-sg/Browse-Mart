@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../../Context/authContext";
 import { useTheme } from "../../../Context/themeContext";
 import { useCategory } from "../../../Context/categoryContext";
 import { MdSearch, MdEdit, MdDelete, MdAdd } from "react-icons/md";
 import { swalWithCustomConfiguration } from "../../../utility/constant";
+import { TablePanelSkeleton } from "../../Common/ConsumerSkeletons";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -26,7 +27,10 @@ const CategoryManagement = () => {
   });
 
   // Filter out to only top-level categories for the dropdown selector
-  const mainCategories = categories?.filter(c => c.parentCategory === null) || [];
+  const mainCategories = useMemo(
+    () => categories?.filter((c) => c.parentCategory === null) || [],
+    [categories]
+  );
 
   const handleOpenModal = (category = null) => {
     if (category) {
@@ -82,7 +86,7 @@ const CategoryManagement = () => {
       }
 
       handleCloseModal();
-      fetchCategories();
+      fetchCategories({ silent: true });
     } catch (error) {
       console.error(error);
       swalWithCustomConfiguration.fire(
@@ -110,7 +114,7 @@ const CategoryManagement = () => {
             headers: { Authorization: `Bearer ${authToken}` }
           });
           swalWithCustomConfiguration.fire("Deleted!", "Category has been deleted.", "success");
-          fetchCategories();
+          fetchCategories({ silent: true });
         } catch (error) {
           swalWithCustomConfiguration.fire(
             "Validation Error", 
@@ -123,37 +127,64 @@ const CategoryManagement = () => {
   };
 
   // Build a display list mapping parent -> child, preserving any orphaned categories
-  const displayList = [];
-  const addedIds = new Set();
-  categories?.forEach(cat => {
-    if (cat.parentCategory === null) {
-      displayList.push({ ...cat, type: 'main' });
-      addedIds.add(cat._id);
-      const children = categories.filter(sub => sub.parentCategory?._id === cat._id || sub.parentCategory === cat._id);
-      children.forEach(child => {
-        displayList.push({ ...child, type: 'sub', parentName: cat.name });
-        addedIds.add(child._id);
-      });
-    }
-  });
-  categories?.forEach(cat => {
-    if (!addedIds.has(cat._id)) {
-      displayList.push({ ...cat, type: cat.parentCategory ? 'sub' : 'main', parentName: cat.parentCategory?.name || "Unknown" });
-    }
-  });
+  const displayList = useMemo(() => {
+    const list = [];
+    const addedIds = new Set();
+    categories?.forEach((cat) => {
+      if (cat.parentCategory === null) {
+        list.push({ ...cat, type: "main" });
+        addedIds.add(cat._id);
+        const children = categories.filter(
+          (sub) => sub.parentCategory?._id === cat._id || sub.parentCategory === cat._id
+        );
+        children.forEach((child) => {
+          list.push({ ...child, type: "sub", parentName: cat.name });
+          addedIds.add(child._id);
+        });
+      }
+    });
+    categories?.forEach((cat) => {
+      if (!addedIds.has(cat._id)) {
+        list.push({
+          ...cat,
+          type: cat.parentCategory ? "sub" : "main",
+          parentName: cat.parentCategory?.name || "Unknown",
+        });
+      }
+    });
+    return list;
+  }, [categories]);
 
+  const editingCategory = editMode
+    ? categories?.find((c) => c._id === formData._id)
+    : null;
   const editingHasChildren =
     editMode &&
     categories?.some(
       (c) => (c.parentCategory?._id || c.parentCategory) === formData._id
     );
+  const editingIsSubcategory = Boolean(editingCategory?.parentCategory);
+  const isParentLocked = editingHasChildren || editingIsSubcategory;
 
-  const filteredList = displayList.filter(cat => 
-    cat.name.toLowerCase().includes(searchTerm.toLowerCase())
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") handleCloseModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isModalOpen]);
+
+  const filteredList = useMemo(
+    () =>
+      displayList.filter((cat) =>
+        cat.name.toLowerCase().includes(searchTerm.toLowerCase())
+      ),
+    [displayList, searchTerm]
   );
 
   return (
-    <div className={`${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-8 animate-fade-in-up transition-colors`}>
+    <div className={`${theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100'} rounded-2xl shadow-sm border p-4 tablet:p-8 transition-colors`}>
       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
         <div>
           <h2 className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Category Management</h2>
@@ -183,6 +214,9 @@ const CategoryManagement = () => {
         </div>
       </div>
 
+      {loading && categories.length === 0 ? (
+        <TablePanelSkeleton rows={5} />
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -194,9 +228,7 @@ const CategoryManagement = () => {
             </tr>
           </thead>
           <tbody className={`divide-y ${theme === 'dark' ? 'divide-gray-700/60' : 'divide-gray-100/60'} ${loading ? 'opacity-50 pointer-events-none' : ''} transition-opacity duration-200`}>
-            {loading ? (
-              <tr><td colSpan="4" className="p-8 text-center text-gray-400">Loading categories...</td></tr>
-            ) : filteredList.length === 0 ? (
+            {filteredList.length === 0 ? (
               <tr><td colSpan="4" className="p-8 text-center text-gray-400">No categories found.</td></tr>
             ) : (
               filteredList.map((cat) => (
@@ -209,9 +241,9 @@ const CategoryManagement = () => {
                   </td>
                   <td className="p-4">
                      {cat.type === 'main' ? (
-                       <span className="px-3 py-1 rounded-full text-xs font-bold inline-block border bg-indigo-50 text-indigo-600 border-indigo-100">Main Category</span>
+                       <span className={`px-3 py-1 rounded-full text-xs font-bold inline-block border ${theme === 'dark' ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' : 'bg-indigo-50 text-indigo-600 border-indigo-100'}`}>Main Category</span>
                      ) : (
-                       <span className="px-3 py-1 rounded-full text-xs font-bold inline-block border bg-purple-50 text-purple-600 border-purple-100">Sub: {typeof cat.parentCategory === 'object' ? cat.parentCategory?.name : cat.parentName}</span>
+                       <span className={`px-3 py-1 rounded-full text-xs font-bold inline-block border ${theme === 'dark' ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-purple-50 text-purple-600 border-purple-100'}`}>Sub: {typeof cat.parentCategory === 'object' ? cat.parentCategory?.name : cat.parentName}</span>
                      )}
                   </td>
                   <td className="p-4">
@@ -233,10 +265,19 @@ const CategoryManagement = () => {
           </tbody>
         </table>
       </div>
+      )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-           <div className={`w-full max-w-md rounded-2xl p-6 shadow-xl ${theme === 'dark' ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'}`}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={handleCloseModal}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        >
+           <div
+             onClick={(e) => e.stopPropagation()}
+             className={`w-full max-w-md rounded-2xl p-6 shadow-xl ${theme === 'dark' ? 'bg-gray-800 text-white' : 'bg-white text-gray-900'}`}
+           >
               <h3 className="text-xl font-bold mb-4">{editMode ? 'Edit Category' : 'Create Category'}</h3>
               <form onSubmit={handleSubmit} className="space-y-4">
                  <div>
@@ -257,7 +298,7 @@ const CategoryManagement = () => {
                       name="parentCategory"
                       value={formData.parentCategory}
                       onChange={handleChange}
-                      disabled={editingHasChildren}
+                      disabled={isParentLocked}
                       className={`w-full p-3 border rounded-xl outline-none disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'dark' ? 'bg-gray-900 border-gray-700' : 'bg-gray-50 border-gray-200'}`} 
                     >
                       <option value="">None (Make it a Main Category)</option>

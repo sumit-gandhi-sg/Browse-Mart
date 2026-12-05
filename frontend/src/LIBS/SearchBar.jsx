@@ -96,19 +96,19 @@ const SearchBar = () => {
       {/* Dropdown for previous searches */}
       {showDropdown && searchHistory.length > 0 && (
         <div
-          className={`absolute mobile:right-2 mobile:top-1/3 mobile:translate-y-1/3 small-device:right-0 small-device:translate-y-0 small-device:top-full w-full min-w-40 border rounded shadow-md mt-1 max-h-40 overflow-y-auto ${
+          className={`absolute mobile:right-2 mobile:top-1/3 mobile:translate-y-1/3 small-device:right-0 small-device:translate-y-0 small-device:top-full w-full min-w-40 border rounded-xl shadow-lg mt-1 max-h-48 overflow-y-auto ${
             theme === "dark"
-              ? "border-gray-600 bg-gray-800"
-              : "border-gray-300 bg-gray-200"
+              ? "border-gray-700 bg-gray-800 text-gray-100"
+              : "border-gray-200 bg-white text-gray-900"
           }`}
         >
           {searchHistory.map((term, index) => (
             <div
               key={index}
-              className={`flex justify-between items-center    ${
+              className={`flex justify-between items-center border-b last:border-b-0 ${
                 theme === "dark"
-                  ? "even:bg-gray-700 border-b-2 last:border-b-0"
-                  : "even:bg-gray-50 border-b-2"
+                  ? "even:bg-gray-700/60 border-gray-700"
+                  : "even:bg-gray-50 border-gray-100"
               }`}
             >
               <span

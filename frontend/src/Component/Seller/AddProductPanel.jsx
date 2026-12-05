@@ -137,6 +137,26 @@ export const AddProductPanel = () => {
     }
 
     if (
+      Number(productForm?.mrpPrice) <= 0 ||
+      Number(productForm?.sellingPrice) < 0 ||
+      !Number.isInteger(Number(productForm?.stock)) ||
+      Number(productForm?.stock) < 0
+    ) {
+      if (Number(productForm?.mrpPrice) <= 0) {
+        formErrors.mrpPrice = "MRP Price must be greater than 0";
+      }
+      if (Number(productForm?.sellingPrice) < 0) {
+        formErrors.sellingPrice = "Selling Price cannot be negative";
+      }
+      if (
+        !Number.isInteger(Number(productForm?.stock)) ||
+        Number(productForm?.stock) < 0
+      ) {
+        formErrors.stock = "Stock must be a non-negative whole number";
+      }
+    }
+
+    if (
       Number(productForm?.mrpPrice) > 0 &&
       Number(productForm?.sellingPrice) > Number(productForm?.mrpPrice)
     ) {
@@ -453,7 +473,7 @@ export const AddProductPanel = () => {
 
           <div className="flex flex-col gap-2">
             <label htmlFor="subCategory" className={`font-semibold text-sm ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
-              Sub Category <span className="text-red-500">*</span>
+              Sub Category {subCategoriesList.length > 0 && <span className="text-red-500">*</span>}
             </label>
             <select
               name="subCategory"

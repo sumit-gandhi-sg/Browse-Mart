@@ -1,7 +1,8 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader, ServerError } from "../../LIBS";
+import { ServerError } from "../../LIBS";
+import { OrderDetailSkeleton } from "../Common/ConsumerSkeletons";
 import { formatNumber, orderStatus } from "../../utility/constant";
 import { FaCheck, FaBoxOpen, FaTruck, FaUser, FaFileInvoiceDollar, FaCalendarAlt } from "react-icons/fa";
 import { useTheme } from "../../Context/themeContext";
@@ -46,7 +47,10 @@ const Orderpage = () => {
       if (status === 404) {
         setError({ message: data?.message || "Order not found", status: status });
       } else {
-        setError({ error: "Internal Server Error", status: 500 });
+        setError({
+          error: data?.message || "Unable to load order details.",
+          status: status || 500,
+        });
       }
     } finally {
       setIsOrderDataFetching(false);
@@ -61,14 +65,14 @@ const Orderpage = () => {
   }, [authToken, orderId, navigate]);
 
   if (isOrderDataFetching) {
-    return <Loader />;
+    return <OrderDetailSkeleton />;
   }
-  if (error?.status === 500) return <ServerError />;
-  if (error?.status === 404 || (!isOrderDataFetching && !orderDetails)) {
+  if (error?.status >= 500) return <ServerError />;
+  if (error?.error || error?.status === 404 || (!isOrderDataFetching && !orderDetails)) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="text-2xl font-semibold text-red-500">
-          {error?.message || "No Order Found"}
+          {error?.error || error?.message || "No Order Found"}
         </p>
       </div>
     );
@@ -273,8 +277,10 @@ const Orderpage = () => {
                           src={
                             Array.isArray(product?.productImage)
                               ? product.productImage[0]
-                              : product?.productImage || "/icons/icon-192x192.png"
+                              : product?.productImage || "/product-placeholder.svg"
                           }
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover rounded-lg"
                           alt={product?.productName}
                         />

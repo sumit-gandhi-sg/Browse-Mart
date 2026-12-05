@@ -11,29 +11,26 @@ const SideBar = ({ title = "Seller Panel", tabs = [], setActiveTab, classNames =
   const defaults = {
     wrapper: "relative z-20",
     overlay:
-      "fixed inset-x-0 bottom-0 top-16 z-30 bg-black/40 backdrop-blur-[1px] tablet:hidden",
+      "fixed inset-x-0 bottom-0 top-[72px] z-30 bg-black/40 backdrop-blur-[1px] tablet:hidden",
     aside: `${
       theme === "dark"
-        ? "border-gray-700 bg-gray-900 text-white"
+        ? "border-gray-800 bg-gray-950 text-white"
         : "border-gray-200 bg-white text-gray-900"
-    } fixed left-0 top-16 z-40 h-[calc(100vh-4rem)] w-72 border-r px-4 py-4 shadow-2xl transition-transform duration-300 tablet:relative tablet:top-0 tablet:z-0 tablet:h-full tablet:translate-x-0`,
+    } fixed left-0 top-[72px] z-40 h-[calc(100vh-4.5rem)] w-72 border-r px-4 py-4 shadow-2xl transition-transform duration-300 tablet:relative tablet:top-0 tablet:z-0 tablet:h-full tablet:translate-x-0 tablet:shadow-none`,
     header: "mb-4 flex items-center justify-between",
-    title: "text-lg font-semibold tracking-wide",
-    list: "space-y-1",
+    title: "text-lg font-bold tracking-wide font-roboto",
+    list: "space-y-1.5",
     item: "",
     link: `${
       theme === "dark"
         ? "text-gray-300 hover:bg-gray-800 hover:text-white"
-        : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-    } group flex items-center justify-start gap-3 rounded-xl px-3 py-2.5 font-medium transition-all duration-200`,
+        : "text-gray-600 hover:bg-indigo-50/70 hover:text-indigo-700"
+    } group flex items-center justify-start gap-3 rounded-xl px-3.5 py-2.5 font-medium transition-all duration-200`,
     activeLink:
-      "bg-blue-600 text-white shadow-sm hover:bg-blue-600 hover:text-white",
-    icon: "text-lg",
-    mobileToggle: `${
-      theme === "dark"
-        ? "bg-gray-800 text-white border-gray-700"
-        : "bg-white text-gray-900 border-gray-200"
-    } fixed right-3 top-[4.5rem] z-40 rounded-lg border p-2 shadow-md tablet:hidden`,
+      "bg-indigo-600 text-white shadow-sm hover:bg-indigo-600 hover:text-white",
+    icon: "text-lg shrink-0",
+    mobileToggle:
+      "fixed bottom-5 right-5 z-40 rounded-full bg-indigo-600 text-white p-3.5 shadow-xl shadow-indigo-600/30 hover:bg-indigo-700 transition-all tablet:hidden",
     closeButton: `${
       theme === "dark"
         ? "text-gray-300 hover:bg-gray-800"

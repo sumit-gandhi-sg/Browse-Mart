@@ -281,6 +281,7 @@ const Login = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (step !== 1) return;
     if (!loginData.email || !loginData.password) {
       setError({
         email: !loginData.email ? "Email is required!" : "",

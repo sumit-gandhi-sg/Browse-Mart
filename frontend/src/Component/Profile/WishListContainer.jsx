@@ -1,12 +1,14 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
-import { FiArrowRight, FiHeart, FiShoppingCart, FiTrash2 } from "react-icons/fi";
+import { FiArrowRight, FiChevronLeft, FiChevronRight, FiHeart, FiShoppingCart, FiTrash2 } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import AddToCartButton from "../../utility/AddToCartButton";
-import { Loader, ServerError, Button } from "../../LIBS";
+import { ServerError, Button } from "../../LIBS";
+import { WishlistSkeleton } from "../Common/ConsumerSkeletons";
 import { customToast, formatNumber, swalWithCustomConfiguration } from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 import { useUser } from "../../Context/userContext";
+import { useAuth } from "../../Context/authContext";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 const ITEMS_PER_PAGE = 4;
@@ -81,9 +83,11 @@ const WishListItem = ({ product, authToken, onRemove }) => {
             src={
               Array.isArray(product?.image)
                 ? product.image[0]
-                : product?.image || "/icons/icon-192x192.png"
+                : product?.image || "/product-placeholder.svg"
             }
             alt={product?.name || "Wishlist product"}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-top"
           />
           {discountPct ? (
@@ -137,11 +141,23 @@ const WishListItem = ({ product, authToken, onRemove }) => {
                 </span>
               ) : null}
               {!product?.stock ? (
-                <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-500">
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    isDark
+                      ? "bg-red-500/15 text-red-300"
+                      : "bg-red-50 text-red-500"
+                  }`}
+                >
                   Out of stock
                 </span>
               ) : (
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    isDark
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-emerald-50 text-emerald-600"
+                  }`}
+                >
                   In stock
                 </span>
               )}
@@ -186,7 +202,10 @@ const WishListItem = ({ product, authToken, onRemove }) => {
   );
 };
 
-const WishListContainer = ({ authToken }) => {
+const WishListContainer = ({ authToken: propAuthToken }) => {
+  const { theme } = useTheme();
+  const { authToken: contextAuthToken } = useAuth();
+  const authToken = propAuthToken || contextAuthToken;
   const [wishList, setWishList] = useState([]);
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState(null);
@@ -197,11 +216,12 @@ const WishListContainer = ({ authToken }) => {
     startProductIndex: 0,
     endProductIndex: 0,
   });
-  const { theme } = useTheme();
   const isDark = theme === "dark";
 
-  const getAllWishList = async (page = currentPage) => {
-    setIsFetching(true);
+  const getAllWishList = async (page = currentPage, silent = false) => {
+    if (!silent) {
+      setIsFetching(true);
+    }
     setError(null);
 
     try {
@@ -242,7 +262,10 @@ const WishListContainer = ({ authToken }) => {
           endProductIndex: 0,
         });
       } else {
-        setError({ status: status || 500 });
+        setError({
+          message: requestError?.response?.data?.message || "Unable to load wishlist.",
+          status: status || 500,
+        });
       }
     } finally {
       setIsFetching(false);
@@ -261,7 +284,7 @@ const WishListContainer = ({ authToken }) => {
       return;
     }
 
-    getAllWishList(currentPage);
+    getAllWishList(currentPage, true);
   };
 
   const visiblePages = Array.from(
@@ -272,11 +295,19 @@ const WishListContainer = ({ authToken }) => {
     .filter((page) => page <= Math.min(totalPages, currentPage + 1));
 
   if (isFetching) {
-    return <Loader />;
+    return <WishlistSkeleton />;
   }
 
-  if (error?.status === 500) {
+  if (error?.status >= 500) {
     return <ServerError />;
+  }
+  if (error?.message) {
+    return (
+      <div className={`min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center ${isDark ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900"}`}>
+        <p className="text-lg font-semibold">{error.message}</p>
+        <Button btntext="Retry" onClick={() => getAllWishList(currentPage)} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm text-white hover:bg-indigo-700" />
+      </div>
+    );
   }
 
   return (
@@ -351,11 +382,10 @@ const WishListContainer = ({ authToken }) => {
             ))}
 
             {totalPages > 1 ? (
-              <div
-                className={`sticky bottom-0 z-10 mt-4 flex items-center justify-between gap-4 border-t px-3 py-3 mobile:flex-col small-device:flex-row ${
-                  isDark
-                    ? "border-gray-700 bg-gray-900/95"
-                    : "border-gray-200 bg-gray-100/95"
+              <nav
+                aria-label="Wishlist pagination"
+                className={`mt-2 flex flex-col items-center justify-between gap-4 rounded-2xl border px-5 py-4 shadow-sm tablet:flex-row ${
+                  isDark ? "border-gray-800 bg-gray-950/80" : "border-gray-200 bg-white"
                 }`}
               >
                 <p
@@ -363,87 +393,99 @@ const WishListContainer = ({ authToken }) => {
                     isDark ? "text-gray-400" : "text-gray-500"
                   }`}
                 >
-                  Showing {wishListRange?.startProductIndex}-
+                  Showing {wishListRange?.startProductIndex}–
                   {wishListRange?.endProductIndex} of {wishListCount} saved items
                 </p>
 
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button
-                    className={`px-3 py-1 rounded-md disabled:opacity-50 ${
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                       isDark
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-300 text-gray-900"
+                        ? "border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700"
+                        : "border-gray-200 bg-white text-gray-700 hover:bg-indigo-50 hover:text-indigo-600"
                     }`}
-                    btntext="Previous"
                     onClick={() =>
                       setCurrentPage((prev) => Math.max(prev - 1, 1))
                     }
                     disabled={currentPage === 1}
-                  />
+                  >
+                    <FiChevronLeft />
+                    Prev
+                  </button>
 
                   {currentPage > 2 && (
                     <>
-                      <Button
-                        className={`px-3 py-1 rounded-md ${
+                      <button
+                        type="button"
+                        className={`inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl border px-3 text-sm font-semibold transition ${
                           isDark
-                            ? "bg-gray-700 text-white"
-                            : "bg-gray-300 text-gray-900"
+                            ? "border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700"
+                            : "border-gray-200 bg-white text-gray-700 hover:bg-indigo-50"
                         }`}
-                        btntext={1}
                         onClick={() => setCurrentPage(1)}
-                      />
+                      >
+                        1
+                      </button>
                       {currentPage > 3 && (
-                        <span className="px-1 py-1 text-gray-500">...</span>
+                        <span className="px-1 py-1 text-gray-500">…</span>
                       )}
                     </>
                   )}
 
                   {visiblePages.map((page) => (
-                    <Button
-                      className={`px-3 py-1 rounded-md ${
-                        page === currentPage
-                          ? "bg-purple-600 text-white"
-                          : isDark
-                            ? "bg-gray-700 text-white"
-                            : "bg-gray-300 text-gray-900"
-                      }`}
+                    <button
+                      type="button"
                       key={page}
-                      btntext={page}
                       onClick={() => setCurrentPage(page)}
-                    />
+                      className={`inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl px-3 text-sm font-semibold transition ${
+                        page === currentPage
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : isDark
+                            ? "border border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700"
+                            : "border border-gray-200 bg-white text-gray-700 hover:bg-indigo-50"
+                      }`}
+                    >
+                      {page}
+                    </button>
                   ))}
 
                   {currentPage < totalPages - 1 && (
                     <>
                       {currentPage < totalPages - 2 && (
-                        <span className="px-1 py-1 text-gray-500">...</span>
+                        <span className="px-1 py-1 text-gray-500">…</span>
                       )}
-                      <Button
-                        className={`px-3 py-1 rounded-md ${
+                      <button
+                        type="button"
+                        className={`inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl border px-3 text-sm font-semibold transition ${
                           isDark
-                            ? "bg-gray-700 text-white"
-                            : "bg-gray-300 text-gray-900"
+                            ? "border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700"
+                            : "border-gray-200 bg-white text-gray-700 hover:bg-indigo-50"
                         }`}
-                        btntext={totalPages}
                         onClick={() => setCurrentPage(totalPages)}
-                      />
+                      >
+                        {totalPages}
+                      </button>
                     </>
                   )}
 
-                  <Button
-                    className={`px-3 py-1 rounded-md disabled:opacity-50 ${
+                  <button
+                    type="button"
+                    className={`inline-flex h-9 items-center gap-1 rounded-xl border px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                       isDark
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-300 text-gray-900"
+                        ? "border-gray-700 bg-gray-800 text-gray-200 hover:bg-gray-700"
+                        : "border-gray-200 bg-white text-gray-700 hover:bg-indigo-50 hover:text-indigo-600"
                     }`}
-                    btntext="Next"
                     onClick={() =>
                       setCurrentPage((prev) => Math.min(prev + 1, totalPages))
                     }
                     disabled={currentPage === totalPages}
-                  />
+                  >
+                    Next
+                    <FiChevronRight />
+                  </button>
                 </div>
-              </div>
+              </nav>
             ) : null}
           </div>
         ) : (
@@ -461,11 +503,7 @@ const WishListContainer = ({ authToken }) => {
             </p>
             <Link
               to="/products"
-              className={`mt-5 inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-semibold transition-all duration-300 ${
-                isDark
-                  ? "bg-gray-800 text-white hover:bg-gray-700"
-                  : "bg-indigo-600 text-white hover:bg-indigo-700"
-              }`}
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-all duration-300 hover:bg-indigo-700"
             >
               Browse Products
               <FiArrowRight />

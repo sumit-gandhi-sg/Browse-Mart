@@ -1,7 +1,9 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Button, Loader, ServerError } from "../../LIBS";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { FiChevronLeft, FiChevronRight, FiPackage, FiShoppingBag } from "react-icons/fi";
+import { Button, ServerError } from "../../LIBS";
+import { OrdersSkeleton } from "../Common/ConsumerSkeletons";
 import OrderCard from "./OrderCard";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
@@ -57,7 +59,10 @@ const OrdersContainer = ({ embedded = false }) => {
         if (status === 404) {
           setError({ message: data?.message, status: status });
         } else {
-          setError({ error: "Internal Server Error", status: 500 });
+          setError({
+            error: data?.message || "Unable to load orders right now.",
+            status: status || 500,
+          });
         }
       })
       .finally(() => {
@@ -79,131 +84,187 @@ const OrdersContainer = ({ embedded = false }) => {
   }, [currentPage, embedded]);
 
   if (isOrdersFetching) {
-    return <Loader />;
+    return <OrdersSkeleton embedded={embedded} />;
   }
-  if (error?.status === 500) {
+  if (error?.status >= 500) {
     return <ServerError />;
   }
+  if (error?.error) {
+    return (
+      <div className={`min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center ${theme === "dark" ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900"}`}>
+        <p className="text-lg font-semibold">{error.error}</p>
+        <Button btntext="Retry" onClick={getAllOrders} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm text-white hover:bg-indigo-700" />
+      </div>
+    );
+  }
+
+  const isDark = theme === "dark";
+  const pageSurface = isDark ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900";
+  const paginationBtnBase =
+    "inline-flex h-9 min-w-[2.25rem] items-center justify-center rounded-xl px-3 text-sm font-semibold font-roboto transition-all duration-200";
+  const paginationIdleBtn = isDark
+    ? "bg-gray-800 text-gray-200 border border-gray-700 hover:bg-gray-700"
+    : "bg-white text-gray-700 border border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-600";
+
   if (!ordersArr.length && !isOrdersFetching) {
     return (
-      <div
-        className={`${embedded ? "min-h-full" : "min-h-screen"} flex justify-center items-center text-4xl ${
-          theme === "dark"
-            ? " bg-gray-900 text-white"
-            : "bg-white text-gray-900"
-        } transition-all duration-300`}
-      >
-        No order Available
+      <div className={`${embedded ? "min-h-full" : "min-h-screen"} ${pageSurface} px-4 py-10 transition-colors duration-300`}>
+        <div
+          className={`mx-auto flex max-w-xl flex-col items-center justify-center rounded-[28px] border border-dashed p-10 text-center ${
+            isDark ? "border-gray-700 bg-gray-950/70 text-gray-300" : "border-gray-300 bg-white text-gray-600"
+          }`}
+        >
+          <div className={`mb-4 rounded-2xl p-4 ${isDark ? "bg-indigo-500/15 text-indigo-300" : "bg-indigo-50 text-indigo-600"}`}>
+            <FiShoppingBag className="text-3xl" />
+          </div>
+          <h2 className={`font-roboto text-2xl font-bold ${isDark ? "text-white" : "text-gray-900"}`}>
+            No Orders Yet
+          </h2>
+          <p className="mt-2 max-w-sm text-sm font-roboto">
+            When you place an order, your order tracking and history will appear here.
+          </p>
+          <Link
+            to="/products"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            Explore Products
+          </Link>
+        </div>
       </div>
     );
   }
   return (
     ordersArr?.length > 0 && (
-      <div
-        className={`${embedded ? "min-h-full" : "min-h-screen"}  ${
-          theme === "dark"
-            ? " bg-gray-900 text-white"
-            : "bg-white text-gray-900"
-        } transition-all duration-300`}
-      >
+      <div className={`${embedded ? "min-h-full" : "min-h-screen"} ${pageSurface} transition-colors duration-300`}>
         <div
-          className={`grid ${embedded ? "min-h-full mt-0 py-4" : "min-h-screen mt-5 py-8"} gap-4 w-full max-w-6xl m-auto px-3 tablet:px-6`}
+          className={`mx-auto flex w-full max-w-6xl flex-col gap-5 ${
+            embedded ? "py-4" : "py-6"
+          } px-3 tablet:px-6`}
         >
-          <h2 className=" font-roboto text-2xl font-bold">Order History</h2>
+          <section
+            className={`rounded-[28px] border px-6 py-6 shadow-sm ${
+              isDark
+                ? "border-gray-800 bg-gradient-to-br from-gray-900 via-gray-800/90 to-indigo-950/60"
+                : "border-indigo-100 bg-gradient-to-br from-white via-indigo-50/40 to-sky-50/60"
+            }`}
+          >
+            <div className="flex flex-col gap-3 small-device:flex-row small-device:items-end small-device:justify-between">
+              <div>
+                <span
+                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] ${
+                    isDark ? "bg-white/10 text-indigo-200" : "bg-white text-indigo-600 shadow-sm"
+                  }`}
+                >
+                  <FiPackage />
+                  Orders
+                </span>
+                <h2 className="mt-3 font-roboto text-2xl font-bold tablet:text-3xl">
+                  Order History
+                </h2>
+              </div>
+              <span
+                className={`inline-flex w-max items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold font-roboto ${
+                  isDark
+                    ? "border-gray-700 bg-gray-800/80 text-gray-300"
+                    : "border-gray-200 bg-white/90 text-gray-600"
+                }`}
+              >
+                Showing {orderRange?.startOrderIndex}–{orderRange?.endOrderIndex} of {orderCount} orders
+              </span>
+            </div>
+          </section>
+
           <div className="grid grid-cols-1 gap-4">
             {ordersArr?.map((order, idx) => (
               <OrderCard order={order} key={order?.orderId || order?._id || order?.id || idx} />
             ))}
           </div>
 
-          <div
-            className={`sticky bottom-0 z-10 mt-4 flex items-center justify-between gap-4 border-t px-3 py-3 mobile:flex-col small-device:flex-row ${
-              theme === "dark"
-                ? "border-gray-700 bg-gray-900/95"
-                : "border-gray-200 bg-gray-100/95"
-            } backdrop-blur`}
-          >
-            <p className="text-gray-500">
-              Showing {orderRange?.startOrderIndex} to{" "}
-              {orderRange?.endOrderIndex} of {orderCount} results
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                className={`px-3 py-1 rounded-md disabled:opacity-50 ${
-                  theme === "dark"
-                    ? "bg-gray-700 text-white"
-                    : "bg-gray-300 text-gray-900"
-                }`}
-                btntext="Previous"
-                onClick={() =>
-                  setCurrentPage((prev) => (prev > 1 ? prev - 1 : prev))
-                }
-                disabled={currentPage === 1}
-              />
+          {totalPages > 1 && (
+            <nav
+              aria-label="Orders pagination"
+              className={`mt-2 flex flex-col items-center justify-between gap-4 rounded-2xl border px-5 py-4 shadow-sm tablet:flex-row ${
+                isDark ? "border-gray-800 bg-gray-950/80" : "border-gray-200 bg-white"
+              }`}
+            >
+              <p className={`text-sm font-roboto ${isDark ? "text-gray-400" : "text-gray-500"}`}>
+                Showing{" "}
+                <span className={`font-semibold ${isDark ? "text-gray-200" : "text-gray-900"}`}>
+                  {orderRange?.startOrderIndex}–{orderRange?.endOrderIndex}
+                </span>{" "}
+                of{" "}
+                <span className={`font-semibold ${isDark ? "text-gray-200" : "text-gray-900"}`}>
+                  {orderCount}
+                </span>{" "}
+                orders · Page {currentPage} of {totalPages}
+              </p>
 
-              {currentPage > 2 && (
-                <>
-                  <Button
-                    className={`px-3 py-1 rounded-md ${
-                      theme === "dark"
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-300 text-gray-900"
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((prev) => (prev > 1 ? prev - 1 : prev))}
+                  disabled={currentPage === 1}
+                  className={`${paginationBtnBase} gap-1 disabled:cursor-not-allowed disabled:opacity-45 ${paginationIdleBtn}`}
+                >
+                  <FiChevronLeft />
+                  Prev
+                </button>
+
+                {currentPage > 2 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage(1)}
+                      className={`${paginationBtnBase} ${paginationIdleBtn}`}
+                    >
+                      1
+                    </button>
+                    {currentPage > 3 && (
+                      <span className={`px-1 text-sm ${isDark ? "text-gray-500" : "text-gray-400"}`}>…</span>
+                    )}
+                  </>
+                )}
+
+                {visiblePages.map((page) => (
+                  <button
+                    type="button"
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`${paginationBtnBase} ${
+                      page === currentPage ? "bg-indigo-600 text-white shadow-sm" : paginationIdleBtn
                     }`}
-                    btntext={1}
-                    onClick={() => setCurrentPage(1)}
-                  />
-                  {currentPage > 3 && <span className="px-1 py-1">...</span>}
-                </>
-              )}
+                  >
+                    {page}
+                  </button>
+                ))}
 
-              {visiblePages.map((page) => (
-                <Button
-                  className={`px-3 py-1 rounded-md ${
-                    page === currentPage
-                      ? "bg-purple-600 text-white"
-                      : theme === "dark"
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-300 text-gray-900"
-                  }`}
-                  key={page}
-                  btntext={page}
-                  onClick={() => setCurrentPage(page)}
-                />
-              ))}
+                {currentPage < totalPages - 1 && (
+                  <>
+                    {currentPage < totalPages - 2 && (
+                      <span className={`px-1 text-sm ${isDark ? "text-gray-500" : "text-gray-400"}`}>…</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setCurrentPage(totalPages)}
+                      className={`${paginationBtnBase} ${paginationIdleBtn}`}
+                    >
+                      {totalPages}
+                    </button>
+                  </>
+                )}
 
-              {currentPage < totalPages - 1 && (
-                <>
-                  {currentPage < totalPages - 2 && (
-                    <span className="px-1 py-1">...</span>
-                  )}
-                  <Button
-                    className={`px-3 py-1 rounded-md ${
-                      theme === "dark"
-                        ? "bg-gray-700 text-white"
-                        : "bg-gray-300 text-gray-900"
-                    }`}
-                    btntext={totalPages}
-                    onClick={() => setCurrentPage(totalPages)}
-                  />
-                </>
-              )}
-
-              <Button
-                className={`px-3 py-1 rounded-md disabled:opacity-50 ${
-                  theme === "dark"
-                    ? "bg-gray-700 text-white"
-                    : "bg-gray-300 text-gray-900"
-                }`}
-                btntext="Next"
-                onClick={() =>
-                  setCurrentPage((prev) =>
-                    prev < totalPages ? prev + 1 : prev,
-                  )
-                }
-                disabled={currentPage === totalPages}
-              />
-            </div>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((prev) => (prev < totalPages ? prev + 1 : prev))}
+                  disabled={currentPage === totalPages}
+                  className={`${paginationBtnBase} gap-1 disabled:cursor-not-allowed disabled:opacity-45 ${paginationIdleBtn}`}
+                >
+                  Next
+                  <FiChevronRight />
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       </div>
     )

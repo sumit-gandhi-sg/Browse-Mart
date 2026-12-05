@@ -23,7 +23,7 @@ const DEFAULT_SETTINGS = {
 
 const Setting = () => {
   const { theme } = useTheme();
-  const { authToken } = useAuth();
+  const { authToken, setAuthToken } = useAuth();
   const [formData, setFormData] = useState(DEFAULT_SETTINGS);
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -77,11 +77,15 @@ const Setting = () => {
         if (passwordForm.newPassword !== passwordForm.confirmPassword) {
           throw new Error("New password and confirm password do not match.");
         }
-        await axios.post(
+        const response = await axios.post(
           `${SERVER_URL}/api/user/change-password`,
           passwordForm,
           { headers: { Authorization: `Bearer ${authToken}` } }
         );
+        if (response?.data?.AuthToken) {
+          localStorage.setItem("AuthToken", response.data.AuthToken);
+          setAuthToken(response.data.AuthToken);
+        }
         setPasswordForm({
           currentPassword: "",
           newPassword: "",

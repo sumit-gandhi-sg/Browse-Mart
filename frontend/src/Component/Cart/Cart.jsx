@@ -4,11 +4,13 @@ import { FiArrowRight, FiCreditCard, FiShield, FiShoppingBag } from "react-icons
 import { Link, useNavigate } from "react-router-dom";
 import CartCard from "./CartCard";
 import EmptyCart from "./EmptyCart";
-import { Loader, ServerError, Button } from "../../LIBS";
+import { ServerError, Button } from "../../LIBS";
+import { CartSkeleton } from "../Common/ConsumerSkeletons";
 import { formatNumber } from "../../utility/constant";
 import { useTheme } from "../../Context/themeContext";
 import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
+import { useCart } from "../../Context/cartContext";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -16,6 +18,7 @@ const Cart = () => {
   const { theme } = useTheme();
   const { authToken } = useAuth();
   const { userDetail } = useUser();
+  const { setCartCount } = useCart();
   const navigate = useNavigate();
   const [cartItem, setCartItem] = useState([]);
   const [isDataFetching, setIsDataFetching] = useState(false);
@@ -31,14 +34,20 @@ const Cart = () => {
         { userId: userDetail?.id },
         { headers: { Authorization: `Bearer ${authToken}` } }
       );
-      setCartItem(response?.data?.cartProduct || []);
+      const cartProducts = response?.data?.cartProduct || [];
+      setCartItem(cartProducts);
+      setCartCount(response?.data?.cartCount ?? cartProducts.length);
     } catch (requestError) {
       const { data, status } = requestError?.response || {};
       if (status === 404) {
         setCartItem([]);
+        setCartCount(0);
         setError({ message: data?.message, status });
       } else {
-        setError({ error: "Internal Server Error", status: 500 });
+        setError({
+          error: data?.message || "Unable to load cart right now.",
+          status: status || 500,
+        });
       }
     } finally {
       setIsDataFetching(false);
@@ -82,8 +91,20 @@ const Cart = () => {
       (item.stock <= 0 || (item?.quantity || 1) > item.stock)
   );
 
-  if (isDataFetching) return <Loader />;
-  if (error?.status === 500) return <ServerError />;
+  if (isDataFetching) return <CartSkeleton />;
+  if (error?.status >= 500) return <ServerError />;
+  if (error?.error) {
+    return (
+      <div className={`min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6 text-center ${isDark ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900"}`}>
+        <p className="text-xl font-bold font-roboto">{error.error}</p>
+        <Button
+          btntext="Retry"
+          onClick={getCartItem}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+        />
+      </div>
+    );
+  }
   if (!isDataFetching && cartItem?.length === 0) return <EmptyCart />;
 
   return (
@@ -249,7 +270,13 @@ const Cart = () => {
               </div>
 
               {hasStockIssue ? (
-                <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                <p
+                  className={`mt-4 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    isDark
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                      : "border-amber-300 bg-amber-50 text-amber-800"
+                  }`}
+                >
                   Some items in your cart are out of stock or exceed available stock. Adjust or remove them before checkout.
                 </p>
               ) : null}

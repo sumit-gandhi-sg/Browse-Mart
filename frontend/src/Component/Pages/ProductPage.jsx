@@ -6,7 +6,8 @@ import { MdVerified } from "react-icons/md";
 import { BsBoxSeam, BsLightningChargeFill } from "react-icons/bs";
 import { FiShoppingCart } from "react-icons/fi";
 import ProductCard from "../Product/ProductCard";
-import { Button, Loader, ServerError } from "../../LIBS";
+import { Button, ServerError } from "../../LIBS";
+import { ProductDetailSkeleton } from "../Common/ConsumerSkeletons";
 import { ReviewForm, ReviewCard } from "../Review";
 import ProductImage from "../Product/ProductImage";
 import { formatNumber } from "../../utility/constant";
@@ -100,13 +101,14 @@ const ProductPage = () => {
       .catch((error) => {
         const { data, status } = error?.response || {};
         if (status === 404) {
-          console.log("Product not found", data);
-          setIsError({ message: data?.message, status: status });
-          setIsDataFetch(true);
+          setIsError({ message: data?.message || "Product not found.", status: 404 });
         } else {
-          setIsError({ error: "Internal Server Error", status: 500 });
-          setIsDataFetch(true);
+          setIsError({
+            error: data?.message || "Unable to load product details.",
+            status: status || 500,
+          });
         }
+        setIsDataFetch(true);
       });
   };
 
@@ -209,21 +211,34 @@ const ProductPage = () => {
   const isLowStock = productData?.stock > 0 && productData?.stock < 10;
 
   // ── Error / Loading states ───────────────────────────────────────────────────
-  if (!isDataFetch && !isReviewClicked) return <Loader />;
+  if (!isDataFetch && !isReviewClicked) return <ProductDetailSkeleton />;
   if (isError?.status === 404) {
     return (
-      <div className={`w-full h-screen flex justify-center items-center ${isDark ? "bg-gray-900 text-white" : "bg-gray-100"}`}>
-        <div className="flex flex-col gap-4 items-center">
-          <img src={pageNotFind} className="h-[400px] rounded-3xl" alt="Page Not Found" />
-          <div className="font-roboto text-ellipsis text-lg">
-            <p>Ohh....</p>
-            <p className="">{isError?.message}!</p>
+      <div className={`w-full min-h-[75vh] flex justify-center items-center px-4 py-12 ${isDark ? "bg-gray-900 text-white" : "bg-slate-50 text-gray-900"}`}>
+        <div className={`flex flex-col gap-4 items-center text-center max-w-md rounded-[28px] border p-8 ${isDark ? "border-gray-800 bg-gray-950/70" : "border-gray-200 bg-white"}`}>
+          <img src={pageNotFind} className="h-56 rounded-2xl object-contain" alt="Product Not Found" />
+          <div className="font-roboto space-y-1">
+            <p className="text-xl font-bold">Product Not Found</p>
+            <p className={`text-sm ${isDark ? "text-gray-400" : "text-gray-500"}`}>{isError?.message || "This product may have been removed or hidden."}</p>
           </div>
+          <Link to="/products" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+            Browse Products
+          </Link>
         </div>
       </div>
     );
   }
-  if (isError?.status === 500) return <ServerError />;
+  if (isError?.status >= 500) return <ServerError />;
+  if (isError?.error) {
+    return (
+      <div className={`min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6 text-center ${isDark ? "bg-gray-900 text-white" : "bg-gray-50 text-gray-900"}`}>
+        <p className="text-xl font-bold font-roboto">{isError.error}</p>
+        <Link to="/products" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+          Back to Products
+        </Link>
+      </div>
+    );
+  }
 
   // ── Main Render ──────────────────────────────────────────────────────────────
   return (
@@ -232,9 +247,9 @@ const ProductPage = () => {
 
         {/* ── Sticky Add-to-Cart Bar ─────────────────────────────────────────── */}
         <div className={`
-          fixed top-0 left-0 right-0 z-50
+          fixed top-[72px] left-0 right-0 z-40
           transition-all duration-300 ease-in-out shadow-lg
-          ${showStickyBar ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"}
+          ${showStickyBar ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0 pointer-events-none"}
           ${isDark ? "bg-gray-900/95 border-b border-gray-700" : "bg-white/95 border-b border-gray-200"}
           backdrop-blur-md
         `}>
@@ -323,7 +338,13 @@ const ProductPage = () => {
                   </span>
                 )}
                 {discountPct && (
-                  <span className="text-sm font-bold px-2 py-0.5 bg-green-100 text-green-700 rounded-full font-roboto">
+                  <span
+                    className={`text-sm font-bold px-2.5 py-0.5 rounded-full font-roboto ${
+                      isDark
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-green-100 text-green-700"
+                    }`}
+                  >
                     {discountPct}% OFF
                   </span>
                 )}
@@ -335,9 +356,19 @@ const ProductPage = () => {
 
             {/* Low Stock Urgency */}
             {isLowStock && (
-              <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl">
-                <span className="text-red-500 text-sm">⚠️</span>
-                <p className="text-red-600 font-semibold text-sm font-roboto">
+              <div
+                className={`flex items-center gap-2 px-3 py-2 border rounded-xl ${
+                  isDark
+                    ? "bg-amber-500/10 border-amber-500/30"
+                    : "bg-amber-50 border-amber-200"
+                }`}
+              >
+                <span className="text-amber-500 text-sm">⚠️</span>
+                <p
+                  className={`font-semibold text-sm font-roboto ${
+                    isDark ? "text-amber-300" : "text-amber-700"
+                  }`}
+                >
                   Only {productData?.stock} left in stock — order soon!
                 </p>
               </div>
@@ -345,9 +376,21 @@ const ProductPage = () => {
 
             {/* Out of Stock */}
             {!productData?.stock && (
-              <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl">
+              <div
+                className={`flex items-center gap-2 px-3 py-2 border rounded-xl ${
+                  isDark
+                    ? "bg-red-500/10 border-red-500/30"
+                    : "bg-red-50 border-red-200"
+                }`}
+              >
                 <span className="text-red-500">❌</span>
-                <p className="text-red-600 font-semibold text-sm font-roboto">Currently Out of Stock</p>
+                <p
+                  className={`font-semibold text-sm font-roboto ${
+                    isDark ? "text-red-300" : "text-red-600"
+                  }`}
+                >
+                  Currently Out of Stock
+                </p>
               </div>
             )}
 

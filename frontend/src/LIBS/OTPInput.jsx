@@ -30,18 +30,23 @@ const OTPInput = ({
   const handleKeyDown = (index, e) => {
     if (e.key === "Backspace" && !otp[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (!isProcessing && typeof onOtpVerify === "function") {
+        onOtpVerify(otp.join(""));
+      }
     }
   };
   const isResendDisabled = timer > 0;
 
   // Countdown timer effect (single interval)
   useEffect(() => {
-    if (timer <= 0) return;
+    if (!isResendDisabled) return;
     const interval = setInterval(() => {
       setTimer((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(interval);
-  }, [timer > 0]);
+  }, [isResendDisabled]);
 
   const handleResendOTP = () => {
     setOtp(new Array(length).fill("")); // Clear OTP inputs

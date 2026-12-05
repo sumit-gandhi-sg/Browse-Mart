@@ -3,6 +3,7 @@ import axios from "axios";
 import { useAuth } from "../../../Context/authContext";
 import { useTheme } from "../../../Context/themeContext";
 import { FaPaperPlane, FaUsers } from "react-icons/fa";
+import { swalWithCustomConfiguration } from "../../../utility/constant";
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
@@ -39,10 +40,19 @@ const NewsletterManagement = () => {
 
   const handleSendNewsletter = async (e) => {
     e.preventDefault();
-    if (!subject.trim() || !content.trim()) return;
+    if (!subject.trim() || !content.trim() || stats.total <= 0) return;
 
-    if (!window.confirm(`Are you sure you want to send this newsletter to ${stats.total} subscribers?`)) {
-        return;
+    const confirmResult = await swalWithCustomConfiguration.fire({
+      title: "Send Newsletter?",
+      text: `This will send the newsletter to ${stats.total} active subscriber(s).`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Send Now",
+      cancelButtonText: "Cancel",
+      reverseButtons: true,
+    });
+    if (!confirmResult.isConfirmed) {
+      return;
     }
 
     setSending(true);
@@ -75,7 +85,7 @@ const NewsletterManagement = () => {
   };
 
   return (
-    <div className="animate-fade-in-up max-w-5xl mx-auto">
+    <div className="max-w-5xl mx-auto">
       <div className="mb-8">
         <h2 className={`text-3xl font-black tracking-tight ${theme === "dark" ? "text-white" : "text-gray-800"}`}>
           Newsletter Management
@@ -123,8 +133,10 @@ const NewsletterManagement = () => {
         </h3>
         
         {result && (
-            <div className={`mb-6 p-4 rounded-lg border ${
-                result.type === 'success' ? 'bg-green-50/10 border-green-500/50 text-green-600 dark:text-green-400' : 'bg-red-50/10 border-red-500/50 text-red-600 dark:text-red-400'
+            <div className={`mb-6 p-4 rounded-xl border ${
+                result.type === 'success'
+                  ? theme === 'dark' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  : theme === 'dark' ? 'bg-red-500/15 border-red-500/40 text-red-300' : 'bg-red-50 border-red-200 text-red-700'
             }`}>
                 <p className="font-semibold">{result.message}</p>
                 {result.details && <p className="text-sm mt-1">{result.details}</p>}
@@ -171,8 +183,8 @@ const NewsletterManagement = () => {
           <div className="flex justify-end pt-4">
             <button
               type="submit"
-              disabled={sending || !subject.trim() || !content.trim()}
-              className="bg-purple-600 hover:bg-purple-700 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50"
+              disabled={sending || loadingStats || stats.total <= 0 || !subject.trim() || !content.trim()}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-xl font-bold flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-500/30"
             >
               {sending ? (
                 <>

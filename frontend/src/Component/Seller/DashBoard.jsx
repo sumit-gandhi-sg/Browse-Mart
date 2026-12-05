@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../Context/authContext";
 import { useTheme } from "../../Context/themeContext";
 import axios from "axios";
-import { ServerError, Loader } from "../../LIBS";
+import { Button } from "../../LIBS";
+import { DashboardSkeleton } from "../Common/ConsumerSkeletons";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { formatNumber } from "../../utility/constant";
 import { FaChartLine, FaShoppingCart, FaBox, FaUsers, FaStar, FaBoxOpen } from "react-icons/fa";
@@ -12,7 +13,7 @@ const SERVER_URL = import.meta.env.VITE_SERVER_URL;
 
 const DashBoard = () => {
   const [dashBoardDetail, setDashBoardDetail] = useState(null);
-  const [isDataFetching, setIsDataFetching] = useState(false);
+  const [isDataFetching, setIsDataFetching] = useState(true);
   const [error, setError] = useState(null);
   const { theme } = useTheme();
   const { authToken } = useAuth();
@@ -47,10 +48,16 @@ const DashBoard = () => {
   }, [authToken]);
 
   if (isDataFetching) {
-    return <Loader />;
+    return <DashboardSkeleton />;
   }
   if (!isDataFetching && error) {
-    return <ServerError />;
+    return (
+      <div className={`min-h-[50vh] flex flex-col items-center justify-center gap-3 p-6 text-center ${theme === "dark" ? "text-white" : "text-gray-900"}`}>
+        <p className="text-lg font-bold text-red-500">Failed to load dashboard</p>
+        <p className="text-sm opacity-75">{error}</p>
+        <Button btntext="Retry" onClick={getDashBoardDetail} className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700" />
+      </div>
+    );
   }
 
   return (
@@ -193,7 +200,9 @@ const DashBoard = () => {
                     <div key={product?._id} className={`flex items-center justify-between p-4 rounded-2xl border transition-colors ${theme === 'dark' ? 'bg-gray-800/40 border-gray-800 hover:bg-gray-800' : 'bg-gray-50 border-gray-100 hover:bg-white'}`}>
                       <div className="flex items-center gap-4 min-w-0">
                         <img
-                          src={Array.isArray(product?.image) ? product.image[0] : product?.image || "/icons/icon-192x192.png"}
+                          src={Array.isArray(product?.image) ? product.image[0] : product?.image || "/product-placeholder.svg"}
+                          loading="lazy"
+                          decoding="async"
                           alt={product?.name}
                           className="h-10 w-10 rounded-lg object-cover bg-gray-200 dark:bg-gray-700 flex-shrink-0"
                         />

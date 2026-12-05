@@ -115,9 +115,11 @@ const CartCard = ({ product, authToken, setCartItem }) => {
               src={
                 Array.isArray(product?.image)
                   ? product.image[0]
-                  : product?.image || "/icons/icon-192x192.png"
+                  : product?.image || "/product-placeholder.svg"
               }
               alt={product?.name || ""}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover object-top"
             />
           </div>

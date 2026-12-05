@@ -20,7 +20,7 @@
 // export default ServerError;
 
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { FiAlertTriangle } from "react-icons/fi";
 import { useTheme } from "../Context/themeContext";
 import { useEffect } from "react";
 
@@ -41,7 +41,7 @@ const ServerError = () => {
         theme === "dark" ? "bg-gray-900" : "bg-gray-100"
       }`}
     >
-      <AlertTriangle
+      <FiAlertTriangle
         className={`  w-16 h-16 ${
           theme === "dark" ? "text-red-400" : "text-red-500"
         }`}
