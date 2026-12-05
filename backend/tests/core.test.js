@@ -15,8 +15,11 @@ import { checkHttpsRequirement } from "../src/config/webauthnConfig.js";
 import submitOrder from "../src/controllers/orderController/submitOrder.js";
 import addToCart from "../src/controllers/userController/addToCart.js";
 import getCartItems from "../src/controllers/userController/getCartItems.js";
+import updateOrderStatus from "../src/controllers/sellerController/updateOrderStatus.js";
+import submitReview from "../src/controllers/reviewController/submitReview.js";
 import Product from "../src/model/productSchema.js";
 import Order from "../src/model/orderSchema.js";
+import User from "../src/model/userSchema.js";
 import app from "../src/app.js";
 
 const createMockRes = () => {
@@ -544,5 +547,197 @@ test("submitOrder rolls back decremented stock and created orders when saving fa
     Order.find = origOrderFind;
     Order.insertMany = origInsertMany;
     Order.deleteMany = origDeleteMany;
+  }
+});
+
+test("updateOrderStatus concurrent cancellations restore stock only once", async () => {
+  const origOrderFindById = Order.findById;
+  const origOrderFindOneAndUpdate = Order.findOneAndUpdate;
+  const origProductUpdateOne = Product.updateOne;
+
+  const orderId = "507f1f77bcf86cd799439081";
+  const sellerId = "507f1f77bcf86cd799439082";
+  const productId = "507f1f77bcf86cd799439083";
+
+  let currentStatus = "order placed";
+  let stock = 4;
+
+  Order.findById = async () => ({
+    _id: orderId,
+    sellerId,
+    orderStatus: currentStatus,
+    orderItems: [{ productId, quantity: 2 }],
+  });
+  Order.findOneAndUpdate = async (filter, update) => {
+    const locked = filter?.orderStatus?.$nin || [];
+    if (locked.includes(currentStatus)) return null;
+    currentStatus = update.$set.orderStatus;
+    return {
+      _id: orderId,
+      sellerId,
+      orderStatus: currentStatus,
+      orderItems: [{ productId, quantity: 2 }],
+    };
+  };
+  Product.updateOne = async () => {
+    stock += 2;
+    return { modifiedCount: 1 };
+  };
+
+  try {
+    const buildReq = () => ({
+      params: { id: orderId },
+      user: { sellerId },
+      body: { orderStatus: "cancelled" },
+    });
+    const res1 = createMockRes();
+    const res2 = createMockRes();
+
+    await Promise.all([
+      updateOrderStatus(buildReq(), res1),
+      updateOrderStatus(buildReq(), res2),
+    ]);
+
+    const statuses = [res1.statusCode, res2.statusCode].sort();
+    assert.deepStrictEqual(statuses, [200, 400]);
+    assert.strictEqual(stock, 6);
+  } finally {
+    Order.findById = origOrderFindById;
+    Order.findOneAndUpdate = origOrderFindOneAndUpdate;
+    Product.updateOne = origProductUpdateOne;
+  }
+});
+
+test("submitOrder validates incomplete non-COD payment details before inventory lookup", async () => {
+  const origOrderFind = Order.find;
+  Order.find = () => ({ select: async () => [] });
+
+  try {
+    const req = {
+      user: { _id: "user1", name: "Buyer", email: "buyer@example.com", cart: [] },
+      body: {
+        cartProduct: [{ id: "507f1f77bcf86cd799439091", quantity: 1 }],
+        shippingAddress: {
+          addressLine1: "123 Main St",
+          city: "Mumbai",
+          state: "MH",
+          pinCode: "400001",
+          country: "India",
+        },
+        paymentData: { methodName: "upi", methodDetail: { upiId: "invalid-upi" } },
+      },
+    };
+    const res = createMockRes();
+    await submitOrder(req, res);
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body?.success, false);
+  } finally {
+    Order.find = origOrderFind;
+  }
+});
+
+test("resetPassword enforces single-use resetToken jti and bumps tokenVersion", async () => {
+  const origSecret = process.env.JWT_SECRET_KEY;
+  const origFindOne = User.findOne;
+  process.env.JWT_SECRET_KEY = "test-secret-key-for-unit-tests";
+
+  const mockUser = {
+    _id: "507f1f77bcf86cd799439095",
+    email: "user@example.com",
+    status: "active",
+    resetTokenJti: "jti-123",
+    tokenVersion: 0,
+    save: async () => {},
+  };
+  User.findOne = async () => mockUser;
+
+  try {
+    const resetToken = jwt.sign(
+      {
+        email: "user@example.com",
+        purpose: "password_reset",
+        isOtpVerified: true,
+        jti: "jti-123",
+      },
+      process.env.JWT_SECRET_KEY,
+      { expiresIn: "10m" }
+    );
+
+    const req = { body: { resetToken, newPassword: "NewPassword@1" } };
+    const firstRes = createMockRes();
+    await resetPassword(req, firstRes);
+    assert.strictEqual(firstRes.statusCode, 200);
+    assert.strictEqual(mockUser.resetTokenJti, null);
+    assert.strictEqual(mockUser.tokenVersion, 1);
+
+    const replayRes = createMockRes();
+    await resetPassword(req, replayRes);
+    assert.strictEqual(replayRes.statusCode, 401);
+  } finally {
+    User.findOne = origFindOne;
+    if (origSecret === undefined) delete process.env.JWT_SECRET_KEY;
+    else process.env.JWT_SECRET_KEY = origSecret;
+  }
+});
+
+test("userAuthentication rejects session tokens with outdated tokenVersion", async () => {
+  const origSecret = process.env.JWT_SECRET_KEY;
+  const origFindById = User.findById;
+  process.env.JWT_SECRET_KEY = "test-secret-key-for-unit-tests";
+
+  User.findById = async () => ({
+    _id: "507f1f77bcf86cd799439096",
+    status: "active",
+    tokenVersion: 2,
+  });
+
+  try {
+    const staleToken = jwt.sign(
+      { userId: "507f1f77bcf86cd799439096", tokenVersion: 1 },
+      process.env.JWT_SECRET_KEY,
+      { expiresIn: "1h" }
+    );
+    const req = { headers: { authorization: `Bearer ${staleToken}` } };
+    const res = createMockRes();
+    let nextCalled = false;
+    await userAuthentication(req, res, () => {
+      nextCalled = true;
+    });
+    assert.strictEqual(nextCalled, false);
+    assert.strictEqual(res.statusCode, 401);
+  } finally {
+    User.findById = origFindById;
+    if (origSecret === undefined) delete process.env.JWT_SECRET_KEY;
+    else process.env.JWT_SECRET_KEY = origSecret;
+  }
+});
+
+test("submitReview rejects non-integer ratings and duplicate reviews by same user", async () => {
+  const origUpdateOne = Product.updateOne;
+  const origFindOne = Product.findOne;
+  const productId = "507f1f77bcf86cd799439097";
+
+  Product.updateOne = async () => ({ matchedCount: 0 });
+  Product.findOne = () => ({ select: () => ({ lean: async () => ({ _id: productId }) }) });
+
+  try {
+    const floatReq = {
+      user: { _id: "507f1f77bcf86cd799439098", name: "Reviewer" },
+      body: { productId, rating: 4.5, title: "Good", message: "Nice product" },
+    };
+    const floatRes = createMockRes();
+    await submitReview(floatReq, floatRes);
+    assert.strictEqual(floatRes.statusCode, 400);
+
+    const dupReq = {
+      user: { _id: "507f1f77bcf86cd799439098", name: "Reviewer" },
+      body: { productId, rating: 5, title: "Great", message: "Second try" },
+    };
+    const dupRes = createMockRes();
+    await submitReview(dupReq, dupRes);
+    assert.strictEqual(dupRes.statusCode, 409);
+  } finally {
+    Product.updateOne = origUpdateOne;
+    Product.findOne = origFindOne;
   }
 });

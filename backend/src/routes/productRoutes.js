@@ -1,8 +1,24 @@
 import express from "express";
 import multer from "multer";
 
+const ALLOWED_IMAGE_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 10 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_IMAGE_MIME.has(file.mimetype)) {
+      return cb(null, true);
+    }
+    cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", "image"));
+  },
+});
 
 import addProduct from "../controllers/productController/addProduct.js";
 import getAllProduct from "../controllers/productController/getAllProduct.js";

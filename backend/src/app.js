@@ -48,6 +48,16 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  );
+  next();
+});
 app.use(express.urlencoded({ extended: true }));
 app.use(bodyParser.json());
 
@@ -87,9 +97,13 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ success: false, message: err.message });
   }
   console.error("Unhandled Express error:", err);
-  res.status(err?.status || 500).json({
+  const statusCode = err?.status || 500;
+  res.status(statusCode).json({
     success: false,
-    message: err?.message || "Internal Server Error",
+    message:
+      statusCode >= 500
+        ? "Internal Server Error"
+        : err?.message || "Request failed",
   });
 });
 

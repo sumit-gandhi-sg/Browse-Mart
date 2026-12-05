@@ -1,5 +1,3 @@
-import User from "../model/userSchema.js";
-
 const checkUserStatus = async (req, res, next) => {
   try {
     const foundedUser = req?.user;
@@ -8,15 +6,7 @@ const checkUserStatus = async (req, res, next) => {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
-    const liveUser = await User.findById(foundedUser._id).select("status");
-
-    if (!liveUser) {
-      return res
-        .status(401)
-        .json({ success: false, message: "User account no longer exists." });
-    }
-
-    if (liveUser.status === "blocked") {
+    if (foundedUser.status === "blocked") {
       return res.status(403).json({
         success: false,
         message: "Your account has been suspended by the administrator.",

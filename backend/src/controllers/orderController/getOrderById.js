@@ -26,25 +26,46 @@ const getOrderById = async (req, res) => {
       });
     }
 
-    const customerDetails = await User.findById(orderDetails.customerId)
-      .select("name email phoneNumber address")
-      .lean();
-
-    const resolvedOrderItems = await Promise.all(
-      (orderDetails.orderItems || []).map(async (orderItem) => {
-        const itemDetails = await Product.findById(
-          orderItem?.productId || orderItem?.id || orderItem?._id
-        )
-          .select("image description")
-          .lean();
-
-        return {
-          ...orderItem,
-          productImage: itemDetails?.image?.[0] || "",
-          productDescription: itemDetails?.description || "",
-        };
-      })
+    const orderItemsList = orderDetails.orderItems || [];
+    const productIds = Array.from(
+      new Set(
+        orderItemsList
+          .map((item) =>
+            (item?.productId || item?.id || item?._id)?.toString()
+          )
+          .filter(Boolean)
+      )
     );
+
+    const [customerDetails, products] = await Promise.all([
+      User.findById(orderDetails.customerId)
+        .select("name email phoneNumber address")
+        .lean(),
+      productIds.length > 0
+        ? Product.find({ _id: { $in: productIds } })
+            .select("image description")
+            .lean()
+        : Promise.resolve([]),
+    ]);
+
+    const productMap = new Map(
+      products.map((product) => [product._id.toString(), product])
+    );
+
+    const resolvedOrderItems = orderItemsList.map((orderItem) => {
+      const pid = (
+        orderItem?.productId ||
+        orderItem?.id ||
+        orderItem?._id
+      )?.toString();
+      const itemDetails = productMap.get(pid);
+
+      return {
+        ...orderItem,
+        productImage: itemDetails?.image?.[0] || "",
+        productDescription: itemDetails?.description || "",
+      };
+    });
 
     const filteredOrderDetails = {
       ...orderDetails,

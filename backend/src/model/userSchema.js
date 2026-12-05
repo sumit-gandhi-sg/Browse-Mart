@@ -51,6 +51,8 @@ const userSchema = new mongoose.Schema(
     otpExpireAt: { type: Date },
     isVerified: { type: Boolean, default: false },
     recovery_email_verified_at: { type: Date, default: null },
+    tokenVersion: { type: Number, default: 0 },
+    resetTokenJti: { type: String, default: null },
     status: {
       type: String,
       enum: ["active", "blocked"],
@@ -82,6 +84,7 @@ userSchema.methods.generateToken = function () {
       userId: this._id.toString(),
       email: this.email,
       name: this.name,
+      tokenVersion: this.tokenVersion ?? 0,
     },
     process.env.JWT_SECRET_KEY,
     { expiresIn: "1w" }

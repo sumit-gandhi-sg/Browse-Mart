@@ -9,7 +9,6 @@ const orderSchema = new mongoose.Schema(
     },
     checkoutKey: {
       type: String,
-      index: true,
       default: null,
     },
     customerId: {
@@ -77,6 +76,16 @@ const orderSchema = new mongoose.Schema(
     paymentMethodDetail: {},
   },
   { timestamps: true }
+);
+
+orderSchema.index({ customerId: 1, createdAt: -1, _id: -1 });
+orderSchema.index({ sellerId: 1, createdAt: -1, _id: -1 });
+orderSchema.index(
+  { customerId: 1, checkoutKey: 1, sellerId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { checkoutKey: { $type: "string" } },
+  }
 );
 
 const Order = mongoose.model("Order", orderSchema);

@@ -32,6 +32,15 @@ const userAuthentication = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "User not found." });
     }
 
+    if (
+      typeof decoded.tokenVersion === "number" &&
+      decoded.tokenVersion !== (user.tokenVersion ?? 0)
+    ) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Session expired. Please log in again." });
+    }
+
     if (user.status === "blocked") {
       return res.status(403).json({
         success: false,

@@ -10,8 +10,11 @@ import {
 const getAllProductUsingSellerId = async (req, res) => {
   try {
     const { filters = {}, search = "" } = req?.query || {};
-    const { category, productStockStatus } =
+    const parsedFilters =
       typeof filters === "object" && filters !== null ? filters : {};
+    const category = parsedFilters.category ?? req?.query?.category;
+    const productStockStatus =
+      parsedFilters.productStockStatus ?? req?.query?.productStockStatus;
     const sellerId = req?.user?.sellerId;
 
     const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(

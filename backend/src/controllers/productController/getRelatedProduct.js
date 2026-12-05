@@ -17,8 +17,10 @@ const getRelatedProduct = async (req, res) => {
       _id: { $ne: productId },
       isHide: { $ne: true },
     })
+      .select("name price mrpPrice sellingPrice description image category stock review.rating")
       .populate("category subCategory")
-      .limit(5);
+      .limit(5)
+      .lean();
 
     const modifiedProducts = products.map((product) => {
       let totalStarRating = 0;

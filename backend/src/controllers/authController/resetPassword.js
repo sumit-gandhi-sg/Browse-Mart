@@ -63,10 +63,19 @@ const resetPassword = async (req, res) => {
       });
     }
 
+    if (decoded.jti && user.resetTokenJti !== decoded.jti) {
+      return res.status(401).json({
+        success: false,
+        message: "This password reset token has already been used or invalidated.",
+      });
+    }
+
     user.password = newPassword;
     user.hasPassword = true;
     user.otp = null;
     user.otpExpireAt = null;
+    user.resetTokenJti = null;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
 
     const safeName = escapeHtml(user.name || user.email);

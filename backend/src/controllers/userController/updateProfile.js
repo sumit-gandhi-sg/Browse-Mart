@@ -28,6 +28,7 @@ const updateProfile = async (req, res) => {
         }
         foundedUser.email = normalizedEmail;
         foundedUser.isVerified = false;
+        foundedUser.recovery_email_verified_at = null;
       }
     }
 

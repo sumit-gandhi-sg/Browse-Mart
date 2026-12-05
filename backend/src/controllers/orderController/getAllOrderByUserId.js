@@ -11,16 +11,15 @@ const getAllOrderByUserId = async (req, res) => {
     }
 
     const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
-      req?.query?.page,
-      req?.query?.limit,
+      req?.query?.page ?? req?.body?.page,
+      req?.query?.limit ?? req?.body?.limit,
       5,
       50
     );
 
-
     const query = { customerId: activeUser?._id };
     const totalCount = await Order.countDocuments(query);
-    const totalPages = Math.ceil(totalCount / parsedLimit);
+    const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
 
     const paginatedOrders = await Order.find(query)
       .sort({ createdAt: -1, _id: -1 })
@@ -28,53 +27,52 @@ const getAllOrderByUserId = async (req, res) => {
       .limit(parsedLimit)
       .lean();
 
-    // Fetch and process current page orders
-    const ordersArr = await Promise.all(
-      paginatedOrders?.map(async (filteredOrderArr) => {
-        try {
-          if (!filteredOrderArr) return null;
-
-          // Process each order
-          const orderDetails = {
-            orderStatus: filteredOrderArr?.orderStatus,
-            id: filteredOrderArr?._id,
-            orderId: filteredOrderArr?.orderId,
-            orderDate: filteredOrderArr?.orderDate,
-            orderItems: await Promise.all(
-              filteredOrderArr?.orderItems?.map(async (item) => {
-                const productData = await Product?.findById(item?.productId);
-                const resolvedPrice = Number(
-                  item?.sellingPrice ?? item?.price ?? item?.mrpPrice ?? 0,
-                );
-                const resolvedQuantity = Number(item?.quantity ?? 0);
-
-                return {
-                  ...item,
-                  quantity: resolvedQuantity,
-                  price: resolvedPrice,
-                  sellingPrice: Number(item?.sellingPrice ?? resolvedPrice),
-                  mrpPrice: Number(item?.mrpPrice ?? resolvedPrice),
-                  productImage: productData?.image?.[0],
-                  productDescription: productData?.description,
-                };
-              }),
-            ),
-            totalAmount:
-              filteredOrderArr?.totalAmount ||
-              filteredOrderArr?.grandTotal ||
-              0,
-          };
-
-          return orderDetails;
-        } catch (err) {
-          console.error("Error processing order item:", err);
-          return null;
-        }
-      }),
+    const productIds = Array.from(
+      new Set(
+        paginatedOrders.flatMap((order) =>
+          (order?.orderItems || [])
+            .map((item) => item?.productId?.toString())
+            .filter(Boolean)
+        )
+      )
+    );
+    const products =
+      productIds.length > 0
+        ? await Product.find({ _id: { $in: productIds } })
+            .select("image description")
+            .lean()
+        : [];
+    const productMap = new Map(
+      products.map((product) => [product._id.toString(), product])
     );
 
-    // Filter out any null values in case of missing orders or errors
-    const validOrders = ordersArr.filter((order) => order !== null);
+    const ordersArr = paginatedOrders.map((filteredOrderArr) => ({
+      orderStatus: filteredOrderArr?.orderStatus,
+      id: filteredOrderArr?._id,
+      orderId: filteredOrderArr?.orderId,
+      orderDate: filteredOrderArr?.orderDate,
+      orderItems: (filteredOrderArr?.orderItems || []).map((item) => {
+        const productData = productMap.get(item?.productId?.toString());
+        const resolvedPrice = Number(
+          item?.sellingPrice ?? item?.price ?? item?.mrpPrice ?? 0
+        );
+        const resolvedQuantity = Number(item?.quantity ?? 0);
+
+        return {
+          ...item,
+          quantity: resolvedQuantity,
+          price: resolvedPrice,
+          sellingPrice: Number(item?.sellingPrice ?? resolvedPrice),
+          mrpPrice: Number(item?.mrpPrice ?? resolvedPrice),
+          productImage: productData?.image?.[0],
+          productDescription: productData?.description,
+        };
+      }),
+      totalAmount:
+        filteredOrderArr?.totalAmount || filteredOrderArr?.grandTotal || 0,
+    }));
+
+    const validOrders = ordersArr;
     const start = totalCount === 0 ? 0 : skip + 1;
     const end = Math.min(skip + validOrders.length, totalCount);
 

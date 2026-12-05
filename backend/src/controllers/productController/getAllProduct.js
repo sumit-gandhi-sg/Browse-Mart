@@ -2,6 +2,7 @@ import Product from "../../model/productSchema.js";
 import User from "../../model/userSchema.js";
 import Category from "../../model/categorySchema.js";
 import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
 import {
   escapeRegex,
   isValidObjectId,
@@ -10,7 +11,7 @@ import {
 
 const getAllProduct = async (req, res) => {
   try {
-    const { activeUserId, searchQuery, searchCategory } = req?.query || {};
+    const { searchQuery, searchCategory } = req?.query || {};
     const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(
       req?.query?.page,
       req?.query?.limit,
@@ -18,8 +19,25 @@ const getAllProduct = async (req, res) => {
       100
     );
 
-    const activeUser = isValidObjectId(activeUserId)
-      ? await User.findById(activeUserId).select("wishlist").lean()
+    let verifiedUserId = null;
+    const authHeader = req?.headers?.authorization;
+    const token =
+      typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+        ? authHeader.split(" ")[1]
+        : null;
+    if (token) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+        if (decoded?.userId && (!decoded.purpose || decoded.purpose === "session")) {
+          verifiedUserId = decoded.userId;
+        }
+      } catch {
+        // Public endpoint: ignore invalid/expired optional tokens
+      }
+    }
+
+    const activeUser = isValidObjectId(verifiedUserId)
+      ? await User.findById(verifiedUserId).select("wishlist").lean()
       : null;
 
     const conditions = [{ isHide: { $ne: true } }];
@@ -70,10 +88,12 @@ const getAllProduct = async (req, res) => {
     const totalPages = Math.ceil(totalCount / parsedLimit) || 1;
 
     const products = await Product.find(query)
+      .select("name price mrpPrice sellingPrice description image category subCategory stock review.rating")
       .populate("category subCategory")
       .sort({ _id: -1 })
       .skip(skip)
-      .limit(parsedLimit);
+      .limit(parsedLimit)
+      .lean();
 
     const modifiedProducts = products.map((product) => {
       let totalStarRating = 0;

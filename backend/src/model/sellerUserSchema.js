@@ -5,6 +5,7 @@ const sellerSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      unique: true,
     },
     businessName: { type: String, required: true },
     panNumber: { type: String, required: true },
@@ -34,5 +35,13 @@ const sellerSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+sellerSchema.index(
+  { emailAddress: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { emailAddress: { $type: "string" } },
+  }
+);
+
 const SellerUser = mongoose.model("SellerUser", sellerSchema, "sellerusers");
 export default SellerUser;

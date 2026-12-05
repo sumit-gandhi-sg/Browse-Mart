@@ -29,12 +29,18 @@ const sendNewsletter = async (req, res) => {
       });
     }
 
-    // Send to all subscribers concurrently — allSettled ensures partial failures don't stop delivery
-    const results = await Promise.allSettled(
-      subscribers.map((sub) =>
-        sendNewsletterEmail(sub.email, sub.unsubscribeToken, subject, content)
-      )
-    );
+    // Dispatch in controlled batches to avoid overwhelming SMTP rate limits
+    const BATCH_SIZE = 10;
+    const results = [];
+    for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
+      const batch = subscribers.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.allSettled(
+        batch.map((sub) =>
+          sendNewsletterEmail(sub.email, sub.unsubscribeToken, subject, content)
+        )
+      );
+      results.push(...batchResults);
+    }
 
     const sent = results.filter((r) => r.status === "fulfilled" && r.value === true).length;
     const failed = results.length - sent;

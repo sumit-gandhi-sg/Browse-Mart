@@ -17,20 +17,22 @@ const submitReview = async (req, res) => {
     const trimmedMessage = typeof message === "string" ? message.trim() : "";
 
     if (
-      !Number.isFinite(numericRating) ||
+      !Number.isInteger(numericRating) ||
       numericRating < 1 ||
       numericRating > 5 ||
       !trimmedTitle ||
-      !trimmedMessage
+      trimmedTitle.length > 150 ||
+      !trimmedMessage ||
+      trimmedMessage.length > 2000
     ) {
       return res.status(400).json({
         success: false,
-        message: "Valid rating (1-5), title, and review message are required",
+        message: "Valid integer rating (1-5), title (<=150 chars), and review message (<=2000 chars) are required",
       });
     }
 
     const review = await Product.updateOne(
-      { _id: productId, isHide: { $ne: true } },
+      { _id: productId, isHide: { $ne: true }, "review.userId": { $ne: _id } },
       {
         $push: {
           review: {
@@ -45,6 +47,14 @@ const submitReview = async (req, res) => {
     );
 
     if (!review.matchedCount) {
+      const existing = await Product.findOne({ _id: productId, isHide: { $ne: true } })
+        .select("_id")
+        .lean();
+      if (existing) {
+        return res
+          .status(409)
+          .json({ success: false, message: "You have already reviewed this product" });
+      }
       return res
         .status(404)
         .json({ success: false, message: "Product not found" });

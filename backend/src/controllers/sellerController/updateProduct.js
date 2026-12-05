@@ -1,4 +1,5 @@
 import Product from "../../model/productSchema.js";
+import Category from "../../model/categorySchema.js";
 import {
   uploadImageToCloudinary,
   deleteImageFromCloudinary,
@@ -62,15 +63,16 @@ const updateProduct = async (req, res) => {
       stock === undefined ||
       stock === "" ||
       !Number.isFinite(parsedMrp) ||
-      parsedMrp < 0 ||
+      parsedMrp <= 0 ||
       !Number.isFinite(parsedSelling) ||
       parsedSelling < 0 ||
-      !Number.isFinite(parsedStock) ||
+      parsedSelling > parsedMrp ||
+      !Number.isInteger(parsedStock) ||
       parsedStock < 0
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide valid product details.",
+        message: "Please provide valid product details (integer stock and selling price <= MRP).",
       });
     }
 
@@ -84,6 +86,29 @@ const updateProduct = async (req, res) => {
         success: false,
         message: "Invalid subCategory ID.",
       });
+    }
+
+    const categoryDoc = await Category.findById(category).select("_id").lean();
+    if (!categoryDoc) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected category does not exist.",
+      });
+    }
+
+    if (resolvedSubCategory) {
+      const subCategoryDoc = await Category.findById(resolvedSubCategory)
+        .select("_id parentCategory")
+        .lean();
+      if (
+        !subCategoryDoc ||
+        subCategoryDoc.parentCategory?.toString() !== category.toString()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Selected sub-category does not belong to the chosen category.",
+        });
+      }
     }
 
     // Parse existingImages safely and ensure kept URLs actually belong to this product

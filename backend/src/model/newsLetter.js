@@ -13,10 +13,12 @@ const newsletterSchema = new mongoose.Schema(
     isSubscribed: {
       type: Boolean,
       default: true,
+      index: true,
     },
     // Secure token used to unsubscribe without needing to be logged in
     unsubscribeToken: {
       type: String,
+      index: true,
       default: () => crypto.randomBytes(32).toString("hex"),
     },
   },

@@ -50,7 +50,7 @@ const googleCallback = async (req, res) => {
 
     const { id: googleId, email, name, picture, verified_email } = googleUser;
 
-    if (!email || verified_email === false) {
+    if (!email || verified_email !== true) {
       return res.status(400).json({
         success: false,
         message: "Verified email is required from Google.",

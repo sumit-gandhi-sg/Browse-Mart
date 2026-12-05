@@ -116,6 +116,12 @@ const sellerRegistration = async (req, res) => {
     if (savedSellerId) {
       await SellerUser.deleteOne({ _id: savedSellerId }).catch(() => {});
     }
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Seller with this user ID or email address already exists.",
+      });
+    }
     console.error("Seller Registration Error:", error);
     return res
       .status(500)

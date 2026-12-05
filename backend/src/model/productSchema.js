@@ -52,6 +52,11 @@ const productSchema = new mongoose.Schema(
 //   );
 //   return token;
 // };
+productSchema.index({ sellerId: 1, createdAt: -1, _id: -1 });
+productSchema.index({ isHide: 1, _id: -1 });
+productSchema.index({ isHide: 1, category: 1, _id: -1 });
+productSchema.index({ isHide: 1, subCategory: 1, _id: -1 });
+
 const Product = mongoose.model("Product", productSchema);
 
 export default Product;

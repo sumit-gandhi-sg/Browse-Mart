@@ -30,37 +30,64 @@ const getAllOrdersBySellerId = async (req, res) => {
       .limit(parsedLimit)
       .lean();
 
-    const formattedOrders = await Promise.all(
-      orders.map(async (order) => {
-        const customerDetails = await User.findById(order?.customerId)
-          .select("name email phoneNumber")
-          .lean();
+    const customerIds = Array.from(
+      new Set(
+        orders.map((order) => order?.customerId?.toString()).filter(Boolean)
+      )
+    );
+    const productIds = Array.from(
+      new Set(
+        orders.flatMap((order) =>
+          (order?.orderItems || [])
+            .map((item) => item?.productId?.toString())
+            .filter(Boolean)
+        )
+      )
+    );
 
-        const orderItems = await Promise.all(
-          (order?.orderItems || []).map(async (item) => {
-            const product = await Product.findById(item?.productId)
-              .select("image description")
-              .lean();
+    const [customers, products] = await Promise.all([
+      customerIds.length > 0
+        ? User.find({ _id: { $in: customerIds } })
+            .select("name email phoneNumber")
+            .lean()
+        : Promise.resolve([]),
+      productIds.length > 0
+        ? Product.find({ _id: { $in: productIds } })
+            .select("image description")
+            .lean()
+        : Promise.resolve([]),
+    ]);
 
-            return {
-              ...item,
-              productImage: product?.image?.[0] || "",
-              productDescription: product?.description || "",
-            };
-          }),
-        );
+    const customerMap = new Map(
+      customers.map((customer) => [customer._id.toString(), customer])
+    );
+    const productMap = new Map(
+      products.map((product) => [product._id.toString(), product])
+    );
+
+    const formattedOrders = orders.map((order) => {
+      const customerDetails = customerMap.get(order?.customerId?.toString());
+
+      const orderItems = (order?.orderItems || []).map((item) => {
+        const product = productMap.get(item?.productId?.toString());
 
         return {
-          ...order,
-          customerDetails: {
-            name: customerDetails?.name || "Unknown Customer",
-            email: customerDetails?.email || "",
-            phoneNumber: customerDetails?.phoneNumber || "",
-          },
-          orderItems,
+          ...item,
+          productImage: product?.image?.[0] || "",
+          productDescription: product?.description || "",
         };
-      }),
-    );
+      });
+
+      return {
+        ...order,
+        customerDetails: {
+          name: customerDetails?.name || "Unknown Customer",
+          email: customerDetails?.email || "",
+          phoneNumber: customerDetails?.phoneNumber || "",
+        },
+        orderItems,
+      };
+    });
 
     const start = totalCount === 0 ? 0 : skip + 1;
     const end = Math.min(skip + formattedOrders.length, totalCount);

@@ -35,6 +35,8 @@ const mergeItemQuantities = (items) => {
 const submitOrder = async (req, res) => {
   const decrementedItems = [];
   const createdOrderIds = [];
+  let activeUser = null;
+  let cleanCheckoutKey = null;
 
   const rollbackChanges = async () => {
     if (decrementedItems.length > 0) {
@@ -59,7 +61,7 @@ const submitOrder = async (req, res) => {
   };
 
   try {
-    const activeUser = req.user;
+    activeUser = req.user;
     const {
       cartProduct,
       shippingAddress,
@@ -72,7 +74,7 @@ const submitOrder = async (req, res) => {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
-    const cleanCheckoutKey =
+    cleanCheckoutKey =
       typeof checkoutKey === "string" && checkoutKey.trim()
         ? checkoutKey.trim().slice(0, 128)
         : null;
@@ -147,6 +149,31 @@ const submitOrder = async (req, res) => {
         success: false,
         message: "Valid payment method is required.",
       });
+    }
+
+    const { methodName, methodDetail } = paymentData;
+
+    if (methodName === "creditcard" || methodName === "debitcard") {
+      if (
+        !sanitizeString(methodDetail?.cardNumber) ||
+        !sanitizeString(methodDetail?.cardHolderName) ||
+        !sanitizeString(methodDetail?.expiryMonth) ||
+        !sanitizeString(methodDetail?.expiryYear) ||
+        !sanitizeString(methodDetail?.cvv)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Complete card details are required.",
+        });
+      }
+    } else if (methodName === "upi") {
+      const upiId = sanitizeString(methodDetail?.upiId);
+      if (!upiId || !upiId.includes("@")) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid UPI ID is required.",
+        });
+      }
     }
 
     let sourceItems = cartProduct;
@@ -238,8 +265,6 @@ const submitOrder = async (req, res) => {
         });
       }
     }
-
-    const { methodName, methodDetail } = paymentData;
 
     // Atomically claim stock for each item; if another buyer claims the last unit first, roll back cleanly
     const resolvedItems = [];
@@ -414,6 +439,21 @@ const submitOrder = async (req, res) => {
     });
   } catch (error) {
     await rollbackChanges();
+    if (error?.code === 11000 && cleanCheckoutKey && activeUser) {
+      const existingOrders = await Order.find({
+        customerId: activeUser._id,
+        checkoutKey: cleanCheckoutKey,
+      }).select("orderId");
+      if (existingOrders.length > 0) {
+        return res.status(200).json({
+          success: true,
+          message: "Order already submitted.",
+          orderIds: existingOrders.map((o) => o.orderId),
+          cartCount: activeUser.cart?.length || 0,
+          idempotent: true,
+        });
+      }
+    }
     console.error("Submit Order Error:", error);
     return res.status(500).json({ success: false, message: "Server Error" });
   }

@@ -62,11 +62,13 @@ const changePassword = async (req, res) => {
     }
 
     user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     await user.save();
 
     return res.status(200).json({
       success: true,
       message: "Password changed successfully!",
+      AuthToken: user.generateToken(),
     });
   } catch (error) {
     console.error("Change Password Error:", error);

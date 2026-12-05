@@ -199,6 +199,7 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
       [];
     const backedUp = !!registrationInfo.credentialBackedUp;
 
+    let createdNewUser = false;
     let user = req.user;
     if (user) {
       if (user.status === "blocked") {
@@ -230,6 +231,7 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
         status: "active",
       });
       await user.save();
+      createdNewUser = true;
     }
 
     const safeDeviceName =
@@ -237,15 +239,22 @@ export const verifyRegistrationResponseHandler = async (req, res) => {
         ? deviceName.trim().slice(0, 100)
         : "Passkey Device";
 
-    await WebauthnCredential.create({
-      user_id: user._id,
-      credential_id: credentialID,
-      public_key: credentialPublicKey,
-      sign_count: counter,
-      transports,
-      device_name: safeDeviceName,
-      backed_up: backedUp,
-    });
+    try {
+      await WebauthnCredential.create({
+        user_id: user._id,
+        credential_id: credentialID,
+        public_key: credentialPublicKey,
+        sign_count: counter,
+        transports,
+        device_name: safeDeviceName,
+        backed_up: backedUp,
+      });
+    } catch (credErr) {
+      if (createdNewUser) {
+        await User.deleteOne({ _id: user._id }).catch(() => {});
+      }
+      throw credErr;
+    }
 
     if (!user.recovery_email_verified_at) {
       try {
@@ -1246,19 +1255,27 @@ export const completeRecoveryHandler = async (req, res) => {
         ? deviceName.trim().slice(0, 100)
         : "Recovered Device Passkey";
 
-    await WebauthnCredential.create({
-      user_id: user._id,
-      credential_id: credentialID,
-      public_key: credentialPublicKey,
-      sign_count: counter,
-      transports,
-      device_name: safeDeviceName,
-      backed_up: backedUp,
-    });
+    try {
+      await WebauthnCredential.create({
+        user_id: user._id,
+        credential_id: credentialID,
+        public_key: credentialPublicKey,
+        sign_count: counter,
+        transports,
+        device_name: safeDeviceName,
+        backed_up: backedUp,
+      });
 
-    user.recovery_email_verified_at = new Date();
-    user.isVerified = true;
-    await user.save();
+      user.recovery_email_verified_at = new Date();
+      user.isVerified = true;
+      await user.save();
+    } catch (credErr) {
+      await WebauthnRecovery.updateOne(
+        { _id: recovery._id, status: "completed" },
+        { $set: { status: "cooling_off" } }
+      ).catch(() => {});
+      throw credErr;
+    }
 
     const token = user.generateToken();
 

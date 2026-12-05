@@ -1,5 +1,17 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 const router = express.Router();
+
+const passwordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password update attempts. Please try again later.",
+  },
+});
 
 import userAuthentication from "../middleware/userAuthentication.js";
 import checkUserStatus from "../middleware/checkUserStatus.js";
@@ -18,7 +30,7 @@ import setPassword from "../controllers/userController/setPassword.js";
 router.use(userAuthentication, checkUserStatus);
 
 router.route("/profile").post(userProfile);
-router.route("/change-password").post(changePassword);
+router.route("/change-password").post(passwordChangeLimiter, changePassword);
 router.route("/update-profile").post(updateProfile);
 router.route("/update-shipping-address").post(updateShippingAddress);
 router.route("/add-to-cart").post(addToCart);
@@ -26,6 +38,6 @@ router.route("/get-cart-items").post(getCartItems);
 router.route("/update-cart").post(updateCart);
 router.route("/add-to-wishlist").post(addRemoveItemToWishList);
 router.route("/get-wishlist").post(getAllWishList);
-router.route("/set-password").post(setPassword);
+router.route("/set-password").post(passwordChangeLimiter, setPassword);
 
 export default router;
