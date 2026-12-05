@@ -110,7 +110,14 @@ const router = createBrowserRouter([
       {
         path: "/profile",
         element: (
-          <ProtectedRoute>
+          <ProtectedRoute
+            requiredRole="consumer"
+            redirectPath={(user) => {
+              if (user?.userType === "seller") return "/seller/dashboard";
+              if (user?.userType === "admin") return "/admin";
+              return "/";
+            }}
+          >
             <Profile1 />
           </ProtectedRoute>
         ),

@@ -48,7 +48,7 @@ const Navbar = () => {
           setUserDetail(null);
           setCartCount(0);
           setShowProfileMenu(false);
-          navigate("/");
+          navigate("/login", { replace: true });
         }
       });
   };

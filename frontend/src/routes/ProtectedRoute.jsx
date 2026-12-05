@@ -36,7 +36,10 @@ const ProtectedRoute = ({ requiredRole, redirectPath = "/", children }) => {
     return <Navigate to={`/login?redirect=${redirect}`} replace />;
   }
 
-  if (userDetail === undefined) {
+  // A prior logout leaves userDetail as null. After a new login, wait for the
+  // profile request to replace it before deciding whether the role can access
+  // this route; otherwise the old null can send the user back to login.
+  if (userDetail === undefined || (requiredRole && userDetail === null)) {
     return requiredRole ? <Loader /> : children;
   }
   if (!userDetail) {
