@@ -1,22 +1,22 @@
-import { lazy } from "react";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "./ProtectedRoute";
+import { lazyWithRetry } from "../utility/lazyWithRetry";
 
-const AdminLayout = lazy(() => import("../Component/Admin/AdminLayout"));
-const AdminDashboard = lazy(() =>
-  import("../Component/Admin/Dashboard/AdminDashboard"),
+const AdminLayout = lazyWithRetry(() => import("../Component/Admin/AdminLayout"));
+const AdminDashboard = lazyWithRetry(() =>
+  import("../Component/Admin/Dashboard/AdminDashboard")
 );
-const UserManagement = lazy(() =>
-  import("../Component/Admin/UserManagement/UserManagement"),
+const UserManagement = lazyWithRetry(() =>
+  import("../Component/Admin/UserManagement/UserManagement")
 );
-const AdminProductList = lazy(() =>
-  import("../Component/Admin/ProductManagement/AdminProductList"),
+const AdminProductList = lazyWithRetry(() =>
+  import("../Component/Admin/ProductManagement/AdminProductList")
 );
-const CategoryManagement = lazy(() =>
-  import("../Component/Admin/CategoryManagement/CategoryManagement"),
+const CategoryManagement = lazyWithRetry(() =>
+  import("../Component/Admin/CategoryManagement/CategoryManagement")
 );
-const NewsletterManagement = lazy(() =>
-  import("../Component/Admin/NewsletterManagement/NewsletterManagement"),
+const NewsletterManagement = lazyWithRetry(() =>
+  import("../Component/Admin/NewsletterManagement/NewsletterManagement")
 );
 
 const AdminRoutes = {

@@ -1,5 +1,5 @@
 import "./App.css";
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import axios from "axios";
 import { useCart } from "../../Context/cartContext";
@@ -7,41 +7,38 @@ import { useAuth } from "../../Context/authContext";
 import { useUser } from "../../Context/userContext";
 import { useTheme } from "../../Context/themeContext";
 import { ConsumerRoutes, SellerRoutes, AdminRoutes, ProtectedRoute } from "../../routes";
+import { lazyWithRetry } from "../../utility/lazyWithRetry";
+import RouteErrorBoundary from "./RouteErrorBoundary";
 
-const AppLayout = lazy(() => import("../AppLayout/AppLayout"));
-const Login = lazy(() => import("../Pages/Login"));
-const RegisterPage = lazy(() => import("../Pages/RegisterPage"));
-const ForgetPasswordPage = lazy(() => import("../Pages/ForgetPasswordPage"));
-const GoogleCallback = lazy(() => import("../Pages/GoogleCallback"));
-const PasskeyRecoveryPage = lazy(() => import("../Pages/PasskeyRecoveryPage"));
-const PasskeyCancelRecoveryPage = lazy(() =>
+const AppLayout = lazyWithRetry(() => import("../AppLayout/AppLayout"));
+const Login = lazyWithRetry(() => import("../Pages/Login"));
+const RegisterPage = lazyWithRetry(() => import("../Pages/RegisterPage"));
+const ForgetPasswordPage = lazyWithRetry(() => import("../Pages/ForgetPasswordPage"));
+const GoogleCallback = lazyWithRetry(() => import("../Pages/GoogleCallback"));
+const PasskeyRecoveryPage = lazyWithRetry(() => import("../Pages/PasskeyRecoveryPage"));
+const PasskeyCancelRecoveryPage = lazyWithRetry(() =>
   import("../Pages/PasskeyCancelRecoveryPage")
 );
-const Profile1 = lazy(() => import("../Profile/profile1"));
-const ProfileIndexRedirect = lazy(() =>
-  import("../Profile/profile1").then((module) => ({
-    default: module.ProfileIndexRedirect,
-  }))
+const Profile1 = lazyWithRetry(() => import("../Profile/profile1"));
+const ProfileIndexRedirect = lazyWithRetry(
+  () => import("../Profile/profile1"),
+  "ProfileIndexRedirect"
 );
-const ProfileOrdersPage = lazy(() =>
-  import("../Profile/profile1").then((module) => ({
-    default: module.ProfileOrdersPage,
-  }))
+const ProfileOrdersPage = lazyWithRetry(
+  () => import("../Profile/profile1"),
+  "ProfileOrdersPage"
 );
-const ProfileOverviewPage = lazy(() =>
-  import("../Profile/profile1").then((module) => ({
-    default: module.ProfileOverviewPage,
-  }))
+const ProfileOverviewPage = lazyWithRetry(
+  () => import("../Profile/profile1"),
+  "ProfileOverviewPage"
 );
-const ProfileSecurityPage = lazy(() =>
-  import("../Profile/profile1").then((module) => ({
-    default: module.ProfileSecurityPage,
-  }))
+const ProfileSecurityPage = lazyWithRetry(
+  () => import("../Profile/profile1"),
+  "ProfileSecurityPage"
 );
-const ProfileWishlistPage = lazy(() =>
-  import("../Profile/profile1").then((module) => ({
-    default: module.ProfileWishlistPage,
-  }))
+const ProfileWishlistPage = lazyWithRetry(
+  () => import("../Profile/profile1"),
+  "ProfileWishlistPage"
 );
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL;
@@ -82,30 +79,37 @@ const router = createBrowserRouter([
   {
     path: "/login",
     element: <Login />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/register",
     element: <RegisterPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/forget-password",
     element: <ForgetPasswordPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/recover-passkey",
     element: <PasskeyRecoveryPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/recover-passkey/cancel/:cancelToken",
     element: <PasskeyCancelRecoveryPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/oauth/callback",
     element: <GoogleCallback />,
+    errorElement: <RouteErrorBoundary />,
   },
   {
     path: "/",
     element: <AppLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       ...ConsumerRoutes,
       SellerRoutes,

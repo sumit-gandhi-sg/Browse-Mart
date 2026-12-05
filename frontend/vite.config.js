@@ -52,9 +52,11 @@ export default defineConfig(() => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
           importScripts: ["sw-push.js"],
           navigateFallback: "/index.html",
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /\/[^/?]+\.[^/]+$/],
           globPatterns: [
             "**/*.{html,js,css,png,jpg,jpeg,svg,gif,ico,webp,woff2}",
           ],
@@ -78,13 +80,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: ({ request }) =>
-                ["script", "style", "font"].includes(request.destination),
+              urlPattern: ({ request }) => request.destination === "font",
               handler: "CacheFirst",
               options: {
-                cacheName: "asset-cache",
+                cacheName: "font-cache",
                 expiration: {
-                  maxEntries: 120,
+                  maxEntries: 40,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {

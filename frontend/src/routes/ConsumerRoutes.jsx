@@ -1,22 +1,21 @@
-import { lazy } from "react";
 import ProtectedRoute from "./ProtectedRoute";
+import { lazyWithRetry } from "../utility/lazyWithRetry";
 
-const BuyNow = lazy(() => import("../Component/BuyNow/BuyNow"));
-const SuccessPage = lazy(() => import("../Component/BuyNow/SuccessPage"));
-const Cart = lazy(() => import("../Component/Cart/Cart"));
-const OrdersContainer = lazy(() =>
-  import("../Component/Order").then((module) => ({
-    default: module.OrdersContainer,
-  })),
+const BuyNow = lazyWithRetry(() => import("../Component/BuyNow/BuyNow"));
+const SuccessPage = lazyWithRetry(() => import("../Component/BuyNow/SuccessPage"));
+const Cart = lazyWithRetry(() => import("../Component/Cart/Cart"));
+const OrdersContainer = lazyWithRetry(
+  () => import("../Component/Order"),
+  "OrdersContainer"
 );
-const HomePage = lazy(() => import("../Component/Pages/HomePage"));
-const OrderPage = lazy(() => import("../Component/Pages/OrderPage"));
-const ProductPage = lazy(() => import("../Component/Pages/ProductPage"));
-const SellerRegistrationPage = lazy(() =>
-  import("../Component/Pages/SellerRegistrationPage"),
+const HomePage = lazyWithRetry(() => import("../Component/Pages/HomePage"));
+const OrderPage = lazyWithRetry(() => import("../Component/Pages/OrderPage"));
+const ProductPage = lazyWithRetry(() => import("../Component/Pages/ProductPage"));
+const SellerRegistrationPage = lazyWithRetry(() =>
+  import("../Component/Pages/SellerRegistrationPage")
 );
-const ProductsContainer = lazy(() =>
-  import("../Component/Product/ProductsContainer"),
+const ProductsContainer = lazyWithRetry(() =>
+  import("../Component/Product/ProductsContainer")
 );
 
 const ConsumerRoutes = [

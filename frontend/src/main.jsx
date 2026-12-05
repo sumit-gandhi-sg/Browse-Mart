@@ -9,6 +9,19 @@ import { UserProvider } from "./Context/userContext.jsx";
 import { CategoryProvider } from "./Context/categoryContext.jsx";
 // import PwaManager from "./Component/PWA/PwaManager.jsx";
 
+window.addEventListener("vite:preloadError", (event) => {
+  const key = `browsemart:preload-reload:${window.location.pathname}`;
+  try {
+    if (sessionStorage.getItem(key) !== "1") {
+      event.preventDefault();
+      sessionStorage.setItem(key, "1");
+      window.location.reload();
+    }
+  } catch {
+    window.location.reload();
+  }
+});
+
 
 
 createRoot(document.getElementById("root")).render(
